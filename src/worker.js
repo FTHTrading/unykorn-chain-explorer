@@ -6,6 +6,7 @@ import { screen, UNY_ORIGIN } from "./unyrpc.js";
 import { fetchListings } from "./listings.js";
 import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
 import { shapeReceipts, shapeAnchors } from "./live.js";
+import { shapeBlock, avgBlockSeconds, VALIDATORS } from "./network.js";
 
 function json(data, status = 200, maxAge = 60) {
   return new Response(JSON.stringify(data), {
@@ -123,6 +124,56 @@ async function unyGateway(request) {
 }
 
 // Ecosystem listings (npm, MCP Registry, Smithery, Coinbase Bazaar, x402scan, 8004scan). Cached 1 hour at the edge.
+// Batch read from UnyKorn Chain (max 20 calls per request, the gateway's own limit).
+async function unyBatch(calls) {
+  const out = [];
+  for (let i = 0; i < calls.length; i += 20) {
+    const chunk = calls.slice(i, i + 20).map((c, k) => ({ jsonrpc: "2.0", id: i + k, method: c[0], params: c[1] || [] }));
+    const r = await fetch(UNY_ORIGIN, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(chunk), signal: AbortSignal.timeout(8000) });
+    const j = await r.json();
+    const byId = new Map((Array.isArray(j) ? j : [j]).map((x) => [x.id, x]));
+    for (let k = 0; k < chunk.length; k++) { const x = byId.get(i + k); if (!x || x.error) throw new Error((x && x.error && x.error.message) || "no answer"); out.push(x.result); }
+  }
+  return out;
+}
+
+// Network page (chain.unykorn.ai/network): latest blocks, finality, validators, record batches, Base checkpoints.
+async function network(env, ctx) {
+  const cache = caches.default;
+  const key = new Request("https://chain.unykorn.ai/api/network-cache-v1");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const N = 12;
+  let chain = null;
+  try {
+    const [head, finHash, health, version, props, genesis, name] = await unyBatch([["chain_getHeader"], ["chain_getFinalizedHead"], ["system_health"], ["state_getRuntimeVersion"], ["system_properties"], ["chain_getBlockHash", [0]], ["system_chain"]]);
+    const best = parseInt(head.number, 16);
+    const [finHeader] = await unyBatch([["chain_getHeader", [finHash]]]);
+    const finalized = parseInt(finHeader.number, 16);
+    const nums = Array.from({ length: Math.min(N, best + 1) }, (_, i) => best - i);
+    const hashes = await unyBatch(nums.map((n) => ["chain_getBlockHash", [n]]));
+    const blocks = await unyBatch(hashes.map((h) => ["chain_getBlock", [h]]));
+    const rows = nums.map((n, i) => shapeBlock({ number: n, hash: hashes[i], header: blocks[i] && blocks[i].block.header, extrinsics: blocks[i] && blocks[i].block.extrinsics, finalized }));
+    chain = { ok: true, name, best, finalized, lag: best - finalized, peers: health.peers, syncing: health.isSyncing, runtime: version.specName, spec_version: version.specVersion, token: props.tokenSymbol, decimals: props.tokenDecimals, genesis, validators: VALIDATORS, avg_block_s: avgBlockSeconds(rows), blocks: rows };
+  } catch (e) { chain = { ok: false }; }
+  const [batches, record, checkpoints, hb] = await Promise.all([
+    env.DB.prepare("SELECT stream, seq, count, block, tx, at FROM anchors WHERE stream LIKE 'uny:%' ORDER BY at DESC LIMIT 8").all(),
+    env.DB.prepare("SELECT stream, seq, count, block, tx, at, contract FROM anchors WHERE stream NOT LIKE 'uny:%' ORDER BY at DESC LIMIT 6").all(),
+    env.DB.prepare("SELECT block, base_tx, base_block, at FROM checkpoints ORDER BY block DESC LIMIT 5").all(),
+    kv(env, "chain_heartbeat"),
+  ]);
+  const health = chainHealthOf(hb, Date.now());
+  const res = json({
+    chain,
+    batches: batches.results,
+    record_chain: { ok: health.ok, reason: health.reason, height: health.height ?? null, reported_at: hb && hb.value ? hb.value.at : null, chain_id: 37332, registry: (record.results[0] || {}).contract || null, batches: record.results },
+    checkpoints: checkpoints.results,
+    generated_at: new Date().toISOString(),
+  }, 200, 4);
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 // Live strip (chain.unykorn.ai top of page): chain heads every few seconds, latest fingerprints, latest paid receipts.
 async function live(env, ctx) {
   const cache = caches.default;
@@ -229,6 +280,7 @@ export default {
       if (url.pathname === "/api/site") return await site(env, ctx);
       if (url.pathname === "/api/listings") return await listings(ctx);
       if (url.pathname === "/api/live") return await live(env, ctx);
+      if (url.pathname === "/api/network") return await network(env, ctx);
       if (url.pathname === "/api/uny-health") { const u = await unyStatus(); const ok = u.ok && u.finalized > 0 && u.peers >= 1; return json({ ok, reason: ok ? "producing and finalizing blocks" : "UnyKorn Chain not answering or not finalizing" }, ok ? 200 : 503, 30); }
       if (url.pathname === "/api/verify") return await verify(env, url);
       if (url.pathname === "/api/health") { const h = chainHealthOf(await kv(env, "chain_heartbeat"), Date.now()); return json({ ok: h.ok, reason: h.reason }, h.ok ? 200 : 503, 30); }

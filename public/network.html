@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UnyKorn Chain · Network explorer</title>
+<meta name="description" content="Live explorer for UnyKorn Chain Beta: blocks, finality, validators, record batches and daily checkpoints on Base, read live from the network.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/network.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar glass">
+    <a class="brand" href="/"><img src="/mark.svg" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
+    <nav class="links" aria-label="Pages">
+      <a href="/">Overview</a><a href="/network" aria-current="page">Network</a><a href="#blocks">Blocks</a><a href="#validators">Validators</a><a href="#records">Records</a><a href="#checkpoints">Checkpoints</a><a href="https://proof.unykorn.org">Verify a record</a>
+    </nav>
+    <span id="netPill" class="pill st-BUILD">Connecting…</span>
+  </div>
+
+  <header class="nethero">
+    <span class="eyebrow">UnyKorn Chain · Beta network</span>
+    <h1>Network explorer</h1>
+    <p class="lede">UnyKorn Chain is our own blockchain, written in Rust on the Polkadot SDK. Blocks are produced every six seconds and finalized by GRANDPA. Every figure below is read directly from the network and refreshes on its own.</p>
+  </header>
+
+  <section class="nstats" aria-label="Network status" aria-live="polite">
+    <div class="nstat"><span class="eyebrow">Latest block</span><b class="mono" id="sBest">–</b><span class="src" id="sBestAge">&nbsp;</span></div>
+    <div class="nstat"><span class="eyebrow">Finalized block</span><b class="mono" id="sFin">–</b><span class="src" id="sLag">&nbsp;</span></div>
+    <div class="nstat"><span class="eyebrow">Block time</span><b class="mono" id="sTime">–</b><span class="src">average of the latest blocks</span></div>
+    <div class="nstat"><span class="eyebrow">Validators</span><b class="mono" id="sVal">–</b><span class="src">Aura block production + GRANDPA finality</span></div>
+    <div class="nstat"><span class="eyebrow">Connected peers</span><b class="mono" id="sPeers">–</b><span class="src">as seen by the public RPC node</span></div>
+    <div class="nstat"><span class="eyebrow">Runtime</span><b class="mono" id="sRt">–</b><span class="src" id="sTok">&nbsp;</span></div>
+  </section>
+
+  <div class="ngrid">
+    <section class="block ncard" id="blocks">
+      <div class="nhead"><h2>Latest blocks</h2><span class="mini" id="blocksAt"></span></div>
+      <div class="table-wrap">
+        <table class="ntable">
+          <thead><tr><th>Block</th><th>Hash</th><th>Produced</th><th>Validator</th><th class="r">Extrinsics</th><th>Status</th></tr></thead>
+          <tbody id="blockRows"><tr><td colspan="6" class="mini">Reading the network…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <aside class="block ncard" aria-label="Network details">
+      <div class="nhead"><h2>Network details</h2></div>
+      <dl class="kvs nkvs">
+        <dt>Network</dt><dd id="dName">–</dd>
+        <dt>Framework</dt><dd>Polkadot SDK (Rust)</dd>
+        <dt>Block production</dt><dd>Aura, 6-second slots</dd>
+        <dt>Finality</dt><dd>GRANDPA (deterministic)</dd>
+        <dt>Native coin</dt><dd id="dTok">–</dd>
+        <dt>Genesis</dt><dd class="mono" id="dGen">–</dd>
+        <dt>Public RPC</dt><dd class="mono">rpc.unykorn.org/uny-beta</dd>
+        <dt>Read gateway</dt><dd class="mono">chain.unykorn.ai/api/uny</dd>
+      </dl>
+      <p class="note">The public gateway answers read-only calls (blocks, state, runtime). Writes are limited to UnyKorn's recording account.</p>
+    </aside>
+  </div>
+
+  <section class="block ncard" id="validators">
+    <div class="nhead"><h2>Validators</h2><span class="mini">blocks in the latest window</span></div>
+    <div class="table-wrap">
+      <table class="ntable">
+        <thead><tr><th>Validator</th><th>Role</th><th>Operator</th><th class="r">Blocks produced</th><th>Last block</th></tr></thead>
+        <tbody id="valRows"></tbody>
+      </table>
+    </div>
+    <p class="note">All four validators are operated by UnyKorn today. The next milestone moves them onto separate machines and providers, then admits independent operators under an on-chain council.</p>
+  </section>
+
+  <section class="block ncard" id="records">
+    <div class="nhead"><h2>Record batches on UnyKorn Chain</h2><span class="mini">every 15 minutes</span></div>
+    <p class="note">Each batch is a Merkle root over receipts, agent identity cards and internal records. Only fingerprints are written, never message text, names, wallet addresses or amounts.</p>
+    <div class="table-wrap">
+      <table class="ntable">
+        <thead><tr><th>Stream</th><th class="r">Batch</th><th class="r">Records</th><th class="r">Block</th><th>Extrinsic</th><th>Written</th></tr></thead>
+        <tbody id="batchRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block ncard" id="checkpoints">
+    <div class="nhead"><h2>Record chain and daily checkpoints on Base</h2><span id="recPill" class="pill st-BUILD">…</span></div>
+    <p class="note">Our EVM record chain (chain ID 37332) carries the same batches, and once a day a fingerprint of its latest block is written to Base, a public network UnyKorn does not run. Rewriting history would break that public link.</p>
+    <dl class="kvs nkvs inline">
+      <dt>Record chain block</dt><dd class="mono" id="rHeight">–</dd>
+      <dt>Anchor registry</dt><dd class="mono" id="rReg">–</dd>
+    </dl>
+    <div class="table-wrap">
+      <table class="ntable">
+        <thead><tr><th class="r">Record chain block</th><th>Base transaction</th><th class="r">Base block</th><th>Written</th></tr></thead>
+        <tbody id="cpRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="foot">
+    UnyKorn LLC, Wyoming. UnyKorn Chain Beta is operated by UnyKorn. This page describes technology and live operations. It is not an offer to sell, or a solicitation of an offer to buy, any security or token, and it is not financial, legal or tax advice.
+  </footer>
+</div>
+<script src="/network.js"></script>
+</body>
+</html>

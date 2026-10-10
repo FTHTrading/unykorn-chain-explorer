@@ -14,7 +14,7 @@
   <div class="topbar glass">
     <a class="brand" href="/"><img src="/mark.svg" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
     <nav class="links" aria-label="Sections">
-      <a href="#how">How it works</a><a href="#ecosystem">Ecosystem</a><a href="#verify">Verify</a><a href="#live">What's live</a><a href="#chain">Chain</a><a href="#company">Company</a><a href="/investors">Investors</a><a href="/faq">FAQ</a>
+      <a href="#how">How it works</a><a href="#ecosystem">Ecosystem</a><a href="#verify">Verify</a><a href="#live">What's live</a><a href="/network">Chain explorer</a><a href="#company">Company</a><a href="/investors">Investors</a><a href="/faq">FAQ</a>
     </nav>
     <span id="livePill" class="pill st-BUILD">Checking live systems…</span>
   </div>
@@ -29,7 +29,7 @@
   <section class="livestrip glass" aria-label="Live now" aria-live="polite">
     <div class="lhead"><span class="dot" id="lvDot"></span><b>Live now</b><span class="mini" id="lvAt">connecting…</span></div>
     <div class="lgrid">
-      <a class="lcell" href="#chain"><span class="eyebrow">UnyKorn Chain · block</span><b class="mono" id="lvUny">–</b><span class="mini" id="lvUnyFin">finalized –</span></a>
+      <a class="lcell" href="/network"><span class="eyebrow">UnyKorn Chain · block</span><b class="mono" id="lvUny">–</b><span class="mini" id="lvUnyFin">finalized –</span></a>
       <a class="lcell" href="https://proof.unykorn.org"><span class="eyebrow">Record chain · block</span><b class="mono" id="lvRec">–</b><span class="mini" id="lvRecAt"></span></a>
       <a class="lcell" href="https://proof.unykorn.org" id="lvAncLink"><span class="eyebrow">Latest fingerprint on chain</span><b id="lvAnc">–</b><span class="mini" id="lvAncAt"></span></a>
     </div>
@@ -155,6 +155,7 @@
         <div class="row spread"><h3>Our own network</h3><span id="unyPill" class="pill st-BUILD">…</span></div>
         <p>UnyKorn Chain is written in Rust on the Polkadot SDK, the framework behind Polkadot, with deterministic finality (GRANDPA). The beta network runs on four validators operated by UnyKorn. Every receipt, agent ID card and internal record is written to it every 15 minutes, and each batch waits for finality.</p>
         <dl class="kvs" id="unyKv"></dl>
+        <p class="note"><a href="/network">Open the network explorer</a>: live blocks, validators, record batches and Base checkpoints.</p>
         <p class="note">Milestones after launch: validators spread across providers, an open validator set that outside operators can join by rule, and on-chain governance for upgrades.</p>
       </div>
     </div>

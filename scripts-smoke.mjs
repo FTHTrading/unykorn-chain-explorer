@@ -41,6 +41,13 @@ ok("listings: Glama listing answers", lst.glama && lst.glama.listed === true, JS
 ok("listings: both GitHub repos public", lst.github && lst.github.agent_kit.listed && lst.github.plugins.listed, JSON.stringify(lst.github));
 ok("listings: x402scan and 8004scan answer", lst.x402scan.listed && lst.scan8004.listed, JSON.stringify([lst.x402scan, lst.scan8004]));
 ok("listings: Bazaar standing live", lst.bazaar && lst.bazaar.our_listed > 0, JSON.stringify(lst.bazaar));
+const net = JSON.parse((await get("https://chain.unykorn.ai/api/network")).text);
+ok("network: UnyKorn Chain answering with 12 recent blocks", net.chain && net.chain.ok && net.chain.blocks.length === 12, JSON.stringify({ ok: net.chain && net.chain.ok }));
+ok("network: finality within 5 blocks of the head", net.chain && net.chain.lag <= 5, String(net.chain && net.chain.lag));
+ok("network: every recent block has a time and a validator", net.chain && net.chain.blocks.every((b) => b.time && b.validator >= 1 && b.validator <= 4), "");
+ok("network: record batches and Base checkpoints listed", net.batches.length > 0 && net.checkpoints.length > 0, JSON.stringify([net.batches.length, net.checkpoints.length]));
+const netPage = await get("https://chain.unykorn.ai/network");
+ok("network page served", netPage.r.status === 200 && netPage.text.includes("Network explorer"), String(netPage.r.status));
 for (const u of ["https://twin.unykorn.org/status", "https://twin.unykorn.org/receipts", "https://twin.unykorn.org/agents", "https://twin.unykorn.org/mcp", "https://8004scan.io/agents/base/95721", "https://www.x402scan.com/server/twin.unykorn.org", "https://github.com/FTHTrading/genesis402-agent-kit", "https://smithery.ai/servers/kevanbtc/genesis402-mcp"]) {
   const r = await fetch(u, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 unykorn-smoke" } }).catch(() => ({ status: 0 }));
   ok("link opens: " + u, r.status === 200, r.status);
