@@ -37,6 +37,7 @@ function page(title, desc, body) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/theme.js"></script>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/site.css">
 </head>
@@ -44,7 +45,7 @@ function page(title, desc, body) {
 <div class="wrap">
   <div class="topbar glass">
     <a class="brand" href="/"><img src="/mark.svg" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
-    <nav class="links mainnav" aria-label="Main"><a href="/">Overview</a><a href="/network">Chain explorer</a><a href="https://proof.unykorn.org">Verify proof</a><a href="/#ecosystem">Ecosystem</a><a href="/investors">Investors</a><a href="/faq">FAQ</a><a href="https://blockchainfraud.org">Scam check</a><a class="navcta" href="/network">See it live →</a></nav>
+    <nav class="links mainnav" aria-label="Main"><a href="/#products">Products</a><a href="/network">Proof</a><a href="/investors">Investors</a><a href="/developers">Developers</a><a href="/#contact">Contact</a></nav>
   </div>
   <article class="card prose">
 ${body}
