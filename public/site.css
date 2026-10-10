@@ -43,3 +43,6 @@ pre.cmd{margin:0;background:var(--ink);color:#e9eff6;border-radius:12px;padding:
 .prose h3{margin-top:10px}
 .prose p,.prose li{color:var(--ink2);line-height:1.6}
 .prose ol,.prose ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.badges img{height:20px;width:auto;display:block}

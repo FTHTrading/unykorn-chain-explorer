@@ -11,7 +11,7 @@ routes = [
 [assets]
 directory = "public"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/", "/index.html"]
+run_worker_first = ["/api/*", "/badge/*", "/", "/index.html"]
 
 # Public ledger mirror only (no users, sessions or messages). Written by the desk Worker.
 [[d1_databases]]

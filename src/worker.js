@@ -4,6 +4,7 @@ import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, c
 import { fetchRail } from "./rail.js";
 import { screen, UNY_ORIGIN } from "./unyrpc.js";
 import { fetchListings } from "./listings.js";
+import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
 
 function json(data, status = 200, maxAge = 60) {
   return new Response(JSON.stringify(data), {
@@ -160,6 +161,30 @@ async function site(env, ctx) {
   return res;
 }
 
+// /badge/<name>.svg (ours, live figures) and /badge/ext/<name>.svg (official third-party badges, cached here).
+async function badge(env, ctx, url) {
+  const m = url.pathname.match(/^\/badge\/(ext\/)?([a-z0-9-]+)\.svg$/);
+  if (!m) return new Response("not found", { status: 404 });
+  if (m[1]) {
+    const src = EXTERNAL[m[2]];
+    if (!src) return new Response("not found", { status: 404 });
+    const cache = caches.default, key = new Request("https://chain.unykorn.ai/badge-cache-v1/" + m[2]);
+    const hit = await cache.match(key);
+    if (hit) return hit;
+    let body;
+    try { const r = await fetch(src, { signal: AbortSignal.timeout(8000), headers: { "user-agent": "unykorn-site/1" } }); body = r.ok ? await r.text() : null; } catch { body = null; }
+    if (!body || !body.trimStart().startsWith("<svg")) return new Response(badgeSvg(m[2].replace(/-/g, " "), "see listing", "#56637a"), { headers: { ...BADGE_HEADERS, "cache-control": "public, max-age=60" } });
+    const res = new Response(body, { headers: { ...BADGE_HEADERS, "cache-control": "public, max-age=3600" } });
+    ctx.waitUntil(cache.put(key, res.clone()));
+    return res;
+  }
+  const make = OWN[m[2]];
+  if (!make) return new Response("not found", { status: 404 });
+  const s = await (await site(env, ctx)).json();
+  const [label, value, color] = make(s);
+  return new Response(badgeSvg(label, value, color), { headers: BADGE_HEADERS });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -172,6 +197,7 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "read only" }, 405, 0);
     try {
       if (url.pathname === "/api/overview") return await overview(env);
+      if (url.pathname.startsWith("/badge/")) return await badge(env, ctx, url);
       if (url.pathname === "/api/site") return await site(env, ctx);
       if (url.pathname === "/api/listings") return await listings(ctx);
       if (url.pathname === "/api/uny-health") { const u = await unyStatus(); const ok = u.ok && u.finalized > 0 && u.peers >= 1; return json({ ok, reason: ok ? "producing and finalizing blocks" : "UnyKorn Chain not answering or not finalizing" }, ok ? 200 : 503, 30); }
