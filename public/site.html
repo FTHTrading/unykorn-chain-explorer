@@ -13,9 +13,7 @@
 <div class="wrap">
   <div class="topbar glass">
     <a class="brand" href="/"><img src="/mark.svg" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
-    <nav class="links" aria-label="Sections">
-      <a href="#how">How it works</a><a href="#ecosystem">Ecosystem</a><a href="#verify">Verify</a><a href="#live">What's live</a><a href="/network">Chain explorer</a><a href="#company">Company</a><a href="/investors">Investors</a><a href="/faq">FAQ</a>
-    </nav>
+    <nav class="links mainnav" aria-label="Main"><a href="/" aria-current="page">Overview</a><a href="/network">Chain explorer</a><a href="https://proof.unykorn.org">Verify proof</a><a href="/#ecosystem">Ecosystem</a><a href="/investors">Investors</a><a href="/faq">FAQ</a><a class="navcta" href="/network">See it live →</a></nav>
     <span id="livePill" class="pill st-BUILD">Checking live systems…</span>
   </div>
 
@@ -25,6 +23,13 @@
     <p class="lede">UnyKorn runs <strong>Genesis402</strong>, a catalog of paid APIs that AI agents call and pay for per request in USDC, over the x402 and MPP payment standards. Every paid call returns a signed receipt. Every receipt is fingerprinted onto <strong>UnyKorn Chain</strong> within 15 minutes, and a fingerprint of the whole chain is written to Base once a day. Every figure on this page is read live from those systems.</p>
     <div class="row cta"><a class="btn" href="#verify">Verify a payment yourself</a><a class="btn ghost" href="https://proof.unykorn.org">Open the live record</a><a class="btn ghost" href="/demo">2-minute demo</a><a class="btn ghost" href="/investors">Investor one-pager</a></div>
   </header>
+
+  <section class="starthere" aria-label="Start here">
+    <a class="tile primary" href="/network"><span class="tnum">1</span><span class="ttl">Watch the chain live</span><span class="tsub">New blocks every 6 seconds, validators, finality and every record batch.</span><span class="tgo">Open the chain explorer →</span></a>
+    <a class="tile" href="#verify"><span class="tnum">2</span><span class="ttl">Verify a payment yourself</span><span class="tsub">Rebuild a real receipt's fingerprint in your browser and match it to the chain.</span><span class="tgo">Verify now →</span></a>
+    <a class="tile" href="https://proof.unykorn.org"><span class="tnum">3</span><span class="ttl">Browse every proof</span><span class="tsub">Every batch written to the chain and every daily checkpoint on Base.</span><span class="tgo">Open the proof record →</span></a>
+    <a class="tile" href="/investors"><span class="tnum">4</span><span class="ttl">Investor overview</span><span class="tsub">What is live, what is next, and how to verify each claim.</span><span class="tgo">Read the one-pager →</span></a>
+  </section>
 
   <section class="livestrip glass" aria-label="Live now" aria-live="polite">
     <div class="lhead"><span class="dot" id="lvDot"></span><b>Live now</b><span class="mini" id="lvAt">connecting…</span></div>
