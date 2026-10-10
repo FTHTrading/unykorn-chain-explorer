@@ -20,7 +20,7 @@ async function overview(env) {
   const [hb, stats, batches, checkpoints] = await Promise.all([
     kv(env, "chain_heartbeat"),
     // Records = distinct items (a few receipts were written twice during setup; count each once).
-    env.DB.prepare("SELECT a.stream, a.batches, a.last_block, a.last_at, l.records FROM (SELECT stream, count(*) AS batches, max(block) AS last_block, max(at) AS last_at FROM anchors GROUP BY stream) a LEFT JOIN (SELECT stream, count(DISTINCT ref_id) AS records FROM anchor_leaves WHERE ref_id <> 'undefined' GROUP BY stream) l ON l.stream = a.stream").all(),
+    env.DB.prepare("SELECT a.stream, a.batches, a.last_block, a.last_at, COALESCE(l.records, a.total) AS records FROM (SELECT stream, count(*) AS batches, sum(count) AS total, max(block) AS last_block, max(at) AS last_at FROM anchors GROUP BY stream) a LEFT JOIN (SELECT stream, count(DISTINCT ref_id) AS records FROM anchor_leaves WHERE ref_id <> 'undefined' GROUP BY stream) l ON l.stream = a.stream").all(),
     env.DB.prepare("SELECT stream, seq, root, prev_root, count, first_ref, last_ref, tx, block, at FROM anchors ORDER BY block DESC LIMIT 40").all(),
     env.DB.prepare("SELECT block, block_hash, digest, summary, base_tx, base_block, at FROM checkpoints ORDER BY block DESC LIMIT 30").all(),
   ]);
@@ -37,7 +37,7 @@ async function overview(env) {
 async function verify(env, url) {
   const ref = cleanRef(url.searchParams.get("ref"));
   if (!ref) return json({ error: "Enter a receipt id such as g402-22fd3c6e1963d1e5." }, 400);
-  const leaf = await env.DB.prepare("SELECT leaf, stream, seq, ref_type, ref_id, idx FROM anchor_leaves WHERE ref_id = ? ORDER BY seq DESC LIMIT 1").bind(ref).first();
+  const leaf = await env.DB.prepare("SELECT leaf, stream, seq, ref_type, ref_id, idx FROM anchor_leaves WHERE ref_id = ? AND stream IN ('rail', 'agents') ORDER BY seq DESC LIMIT 1").bind(ref).first();
   if (!verifyAllowed(leaf)) return json({ found: false });
   const [anchor, leaves] = await Promise.all([
     env.DB.prepare("SELECT stream, seq, root, prev_root, count, first_ref, last_ref, tx, block, at FROM anchors WHERE stream = ? AND seq = ?").bind(leaf.stream, leaf.seq).first(),

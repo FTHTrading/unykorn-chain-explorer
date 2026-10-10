@@ -13,11 +13,11 @@ directory = "public"
 binding = "ASSETS"
 run_worker_first = ["/api/*", "/", "/index.html"]
 
-# Same database as desk.unykorn.org; this Worker only runs SELECT queries on the ledger tables.
+# Public ledger mirror only (no users, sessions or messages). Written by the desk Worker.
 [[d1_databases]]
 binding = "DB"
-database_name = "unykorn-desk"
-database_id = "b2b1217e-4b36-4866-9472-8ba0574a4bea"
+database_name = "unykorn-ledger"
+database_id = "c523a3e5-64dd-4843-a551-fa59815d9dc9"
 
 [observability]
 enabled = true
