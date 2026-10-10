@@ -87,6 +87,12 @@
       const l = await (await fetch("/api/listings", { cache: "no-store" })).json();
       if (l.npm) { $("npmV").textContent = l.npm.version ? "v" + l.npm.version : "npm"; $("npmMonth").textContent = num(l.npm.downloads_month); $("npmWeek").textContent = num(l.npm.downloads_week); }
       if (l.mcp_registry) { $("regV").textContent = l.mcp_registry.listed ? "Listed" + (l.mcp_registry.latest_version ? " · v" + l.mcp_registry.latest_version : "") : "Checking"; }
+      const badge = (id, ok, text) => { const e = $(id); if (!e) return; e.textContent = ok ? (text || "Listed") : "Link"; e.className = "pill " + (ok ? "st-OK" : "st-BUILD"); };
+      if (l.smithery) { badge("smV", l.smithery.listed, l.smithery.remote ? "Listed · hosted" : "Listed"); $("smTools").textContent = num(l.smithery.tools); }
+      if (l.glama) badge("glV", l.glama.listed);
+      if (l.github) { const k = l.github.agent_kit || {}, p = l.github.plugins || {}; badge("ghV", k.listed && p.listed, "Public"); if (k.license) $("ghLic").textContent = k.license; }
+      if (l.x402scan) badge("xsV", l.x402scan.listed);
+      if (l.scan8004) badge("esV", l.scan8004.listed);
       if (l.bazaar) { $("bzOurs").textContent = num(l.bazaar.our_listed); $("bzAll").textContent = num(l.bazaar.total_resources); $("bzSellers").textContent = num(l.bazaar.total_sellers); $("bzWhen").textContent = l.bazaar.measured_at ? "Measured by our monitor " + when(l.bazaar.measured_at) + "." : ""; }
     } catch (e) {}
   }

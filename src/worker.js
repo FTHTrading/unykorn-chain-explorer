@@ -123,7 +123,7 @@ async function unyGateway(request) {
 // Ecosystem listings (npm, MCP Registry, Smithery, Coinbase Bazaar, x402scan, 8004scan). Cached 1 hour at the edge.
 async function listings(ctx) {
   const cache = caches.default;
-  const key = new Request("https://chain.unykorn.ai/api/listings-cache-v1");
+  const key = new Request("https://chain.unykorn.ai/api/listings-cache-v3");
   const hit = await cache.match(key);
   if (hit) return hit;
   const res = json({ ...(await fetchListings()), generated_at: new Date().toISOString() }, 200, 600);

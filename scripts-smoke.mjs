@@ -36,6 +36,10 @@ ok("public RPC refuses transactions", rpcWrite.status === 403, rpcWrite.status);
 const lst = JSON.parse((await get("https://chain.unykorn.ai/api/listings")).text);
 ok("listings: npm version and downloads live", lst.npm && /^\d+\.\d+\.\d+$/.test(lst.npm.version || "") && lst.npm.downloads_month > 0, JSON.stringify(lst.npm));
 ok("listings: MCP Registry entry found", lst.mcp_registry && lst.mcp_registry.listed === true, JSON.stringify(lst.mcp_registry));
+ok("listings: Smithery listed with tools", lst.smithery && lst.smithery.listed && lst.smithery.tools > 0, JSON.stringify(lst.smithery));
+ok("listings: Glama listing answers", lst.glama && lst.glama.listed === true, JSON.stringify(lst.glama));
+ok("listings: both GitHub repos public", lst.github && lst.github.agent_kit.listed && lst.github.plugins.listed, JSON.stringify(lst.github));
+ok("listings: x402scan and 8004scan answer", lst.x402scan.listed && lst.scan8004.listed, JSON.stringify([lst.x402scan, lst.scan8004]));
 ok("listings: Bazaar standing live", lst.bazaar && lst.bazaar.our_listed > 0, JSON.stringify(lst.bazaar));
 for (const u of ["https://twin.unykorn.org/status", "https://twin.unykorn.org/receipts", "https://twin.unykorn.org/agents", "https://twin.unykorn.org/mcp", "https://8004scan.io/agents/base/95721", "https://www.x402scan.com/server/twin.unykorn.org", "https://github.com/FTHTrading/genesis402-agent-kit", "https://smithery.ai/servers/kevanbtc/genesis402-mcp"]) {
   const r = await fetch(u, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 unykorn-smoke" } }).catch(() => ({ status: 0 }));
