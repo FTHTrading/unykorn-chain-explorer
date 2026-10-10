@@ -38,7 +38,7 @@ export async function fetchListings(fetchFn = fetch) {
     get("https://registry.npmjs.org/genesis402-mcp/latest"),
     get("https://api.npmjs.org/downloads/point/last-week/genesis402-mcp"),
     get("https://api.npmjs.org/downloads/point/last-month/genesis402-mcp"),
-    get("https://registry.modelcontextprotocol.io/v0/servers/io.github.FTHTrading%2Fgenesis402-mcp/versions"),
+    get("https://registry.modelcontextprotocol.io/v0/servers/io.github.FTHTrading%2Fgenesis402-mcp/versions", 10000).then((r) => r || get("https://registry.modelcontextprotocol.io/v0/servers/io.github.FTHTrading%2Fgenesis402-mcp/versions", 10000)),
     get("https://twin.unykorn.org/status"),
     get("https://registry.smithery.ai/servers/kevanbtc/genesis402-mcp"),
     get("https://api.github.com/repos/FTHTrading/genesis402-agent-kit"),

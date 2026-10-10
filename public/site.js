@@ -97,6 +97,38 @@
     } catch (e) {}
   }
 
+  function ago(iso) { if (!iso) return ""; const s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000)); return s < 90 ? s + " s ago" : s < 5400 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; }
+  let lastUny = null;
+  async function loadLive() {
+    try {
+      const l = await (await fetch("/api/live", { cache: "no-store" })).json();
+      const up = l.uny && Number.isFinite(l.uny.best);
+      $("lvDot").className = "dot" + (up ? " on" : "");
+      $("lvAt").textContent = "updated " + new Date(l.generated_at).toLocaleTimeString();
+      if (up) {
+        const b = $("lvUny"); b.textContent = "#" + num(l.uny.best);
+        if (lastUny != null && l.uny.best > lastUny) { b.classList.add("tick"); setTimeout(() => b.classList.remove("tick"), 1200); }
+        lastUny = l.uny.best; $("lvUnyFin").textContent = "finalized #" + num(l.uny.finalized) + " · new block every ~6 s";
+      } else { $("lvUny").textContent = "–"; $("lvUnyFin").textContent = "not answering"; }
+      if (l.record) { $("lvRec").textContent = l.record.height != null ? "#" + num(l.record.height) : "–"; $("lvRecAt").textContent = l.record.reported_at ? "reported " + ago(l.record.reported_at) + " · every 15 min" : ""; }
+      const a = (l.anchors || [])[0];
+      if (a) { $("lvAnc").textContent = a.count + " records → " + a.chain; $("lvAncAt").textContent = a.stream + " #" + a.seq + " · " + ago(a.at); }
+      const ul = $("lvFeed"); ul.replaceChildren();
+      for (const r of l.receipts || []) {
+        const li = el("li");
+        li.append(el("span", r.class === "outside" ? "tago" : "tagt", r.class === "outside" ? "outside wallet" : r.class === "test" ? "UnyKorn test" : r.class === "automated" ? "automated buyer" : "unlabelled"));
+        li.append(el("b", "mono", r.service || "call"));
+        li.append(el("span", "mono", r.amount_usd != null ? "$" + r.amount_usd : ""));
+        li.append(el("span", "mini", ago(r.at)));
+        if (r.tx && /^base/.test(r.rail || "")) li.append(link("https://basescan.org/tx/" + r.tx, "on Base ↗")); else if (r.tx && /^polygon/.test(r.rail || "")) li.append(link("https://polygonscan.com/tx/" + r.tx, "on Polygon ↗"));
+        ul.append(li);
+      }
+      if (!ul.children.length) ul.append(el("li", "mini", "No recent paid calls to show."));
+    } catch (e) { $("lvDot").className = "dot"; $("lvAt").textContent = "reconnecting…"; }
+  }
+
+  loadLive();
+  setInterval(loadLive, 6000);
   load();
   loadListings();
   setInterval(load, 60000);

@@ -46,3 +46,20 @@ pre.cmd{margin:0;background:var(--ink);color:#e9eff6;border-radius:12px;padding:
 
 .badges{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .badges img{height:20px;width:auto;display:block}
+
+.livestrip{margin:18px 0;padding:16px 18px;border-radius:18px}
+.livestrip .lhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.livestrip .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 0 rgba(18,138,102,.5)}
+.livestrip .dot.on{background:var(--ok);animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(18,138,102,.55)}70%{box-shadow:0 0 0 10px rgba(18,138,102,0)}100%{box-shadow:0 0 0 0 rgba(18,138,102,0)}}
+.livestrip .lgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.livestrip .lcell{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line,#d8dde5);border-radius:12px;color:inherit;text-decoration:none}
+.livestrip .lcell:hover{border-color:var(--volt)}
+.livestrip .lcell b{font-size:22px;color:var(--ink)}
+.livestrip .lcell b.tick{color:var(--ok)}
+.livestrip .lfeed{margin-top:12px}
+.livestrip .lfeed ul{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.livestrip .lfeed li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+.livestrip .tagt{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--uny,#5b6573);color:#fff}
+.livestrip .tago{font-size:11px;padding:1px 6px;border-radius:6px;background:var(--ok);color:#fff}
+@media (max-width:640px){.livestrip .lgrid{grid-template-columns:1fr}}

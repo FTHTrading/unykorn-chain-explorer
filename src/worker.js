@@ -5,6 +5,7 @@ import { fetchRail } from "./rail.js";
 import { screen, UNY_ORIGIN } from "./unyrpc.js";
 import { fetchListings } from "./listings.js";
 import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
+import { shapeReceipts, shapeAnchors } from "./live.js";
 
 function json(data, status = 200, maxAge = 60) {
   return new Response(JSON.stringify(data), {
@@ -122,13 +123,40 @@ async function unyGateway(request) {
 }
 
 // Ecosystem listings (npm, MCP Registry, Smithery, Coinbase Bazaar, x402scan, 8004scan). Cached 1 hour at the edge.
-async function listings(ctx) {
+// Live strip (chain.unykorn.ai top of page): chain heads every few seconds, latest fingerprints, latest paid receipts.
+async function live(env, ctx) {
   const cache = caches.default;
-  const key = new Request("https://chain.unykorn.ai/api/listings-cache-v3");
+  const key = new Request("https://chain.unykorn.ai/api/live-cache-v1");
   const hit = await cache.match(key);
   if (hit) return hit;
-  const res = json({ ...(await fetchListings()), generated_at: new Date().toISOString() }, 200, 600);
-  res.headers.set("cache-control", "public, max-age=3600");
+  const feed = async () => { try { const r = await fetch("https://twin.unykorn.org/receipts?format=json&limit=6", { signal: AbortSignal.timeout(6000), headers: { "user-agent": "unykorn-site/1" } }); return r.ok ? await r.json() : null; } catch { return null; } };
+  const head = async () => { try { const [h, f] = await Promise.all([unyCall("chain_getHeader"), unyCall("chain_getFinalizedHead")]); const fh = await unyCall("chain_getHeader", [f]); return { best: parseInt(h.number, 16), finalized: parseInt(fh.number, 16) }; } catch { return null; } };
+  const [uny, hb, anchors, receipts] = await Promise.all([
+    head(), kv(env, "chain_heartbeat"),
+    env.DB.prepare("SELECT stream, seq, count, at, tx FROM anchors ORDER BY at DESC LIMIT 4").all(),
+    feed(),
+  ]);
+  const health = chainHealthOf(hb, Date.now());
+  const res = json({
+    uny,
+    record: { ok: health.ok, height: health.height ?? null, reported_at: hb && hb.value ? hb.value.at : null },
+    anchors: shapeAnchors(anchors.results),
+    receipts: shapeReceipts(receipts),
+    generated_at: new Date().toISOString(),
+  }, 200, 5);
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
+async function listings(ctx) {
+  const cache = caches.default;
+  const key = new Request("https://chain.unykorn.ai/api/listings-cache-v4");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const data = await fetchListings();
+  const res = json({ ...data, generated_at: new Date().toISOString() }, 200, 600);
+  const complete = data.mcp_registry.listed && data.npm.version && data.smithery.listed && data.glama.listed;
+  res.headers.set("cache-control", "public, max-age=" + (complete ? 3600 : 120));
   ctx.waitUntil(cache.put(key, res.clone()));
   res.headers.set("cache-control", "public, max-age=600");
   return res;
@@ -200,6 +228,7 @@ export default {
       if (url.pathname.startsWith("/badge/")) return await badge(env, ctx, url);
       if (url.pathname === "/api/site") return await site(env, ctx);
       if (url.pathname === "/api/listings") return await listings(ctx);
+      if (url.pathname === "/api/live") return await live(env, ctx);
       if (url.pathname === "/api/uny-health") { const u = await unyStatus(); const ok = u.ok && u.finalized > 0 && u.peers >= 1; return json({ ok, reason: ok ? "producing and finalizing blocks" : "UnyKorn Chain not answering or not finalizing" }, ok ? 200 : 503, 30); }
       if (url.pathname === "/api/verify") return await verify(env, url);
       if (url.pathname === "/api/health") { const h = chainHealthOf(await kv(env, "chain_heartbeat"), Date.now()); return json({ ok: h.ok, reason: h.reason }, h.ok ? 200 : 503, 30); }

@@ -26,6 +26,15 @@
     <div class="row cta"><a class="btn" href="#verify">Verify a payment yourself</a><a class="btn ghost" href="https://proof.unykorn.org">Open the live record</a><a class="btn ghost" href="/demo">2-minute demo</a><a class="btn ghost" href="/investors">Investor one-pager</a></div>
   </header>
 
+  <section class="livestrip glass" aria-label="Live now" aria-live="polite">
+    <div class="lhead"><span class="dot" id="lvDot"></span><b>Live now</b><span class="mini" id="lvAt">connecting…</span></div>
+    <div class="lgrid">
+      <a class="lcell" href="#chain"><span class="eyebrow">UnyKorn Chain · block</span><b class="mono" id="lvUny">–</b><span class="mini" id="lvUnyFin">finalized –</span></a>
+      <a class="lcell" href="https://proof.unykorn.org"><span class="eyebrow">Record chain · block</span><b class="mono" id="lvRec">–</b><span class="mini" id="lvRecAt"></span></a>
+      <a class="lcell" href="https://proof.unykorn.org" id="lvAncLink"><span class="eyebrow">Latest fingerprint on chain</span><b id="lvAnc">–</b><span class="mini" id="lvAncAt"></span></a>
+    </div>
+    <div class="lfeed"><span class="eyebrow">Latest paid calls on the rail</span><ul id="lvFeed"></ul><p class="mini">"UnyKorn test" calls come from our own wallets and "automated buyer" calls from bots that pay every seller once; neither is customer revenue.</p></div>
+  </section>
   <section class="stats" aria-label="Live figures">
     <a class="stat2" href="https://twin.unykorn.org/status"><span class="eyebrow">Paid services live</span><b id="sServices">–</b><span class="src" id="sServicesSrc"></span></a>
     <a class="stat2" href="https://twin.unykorn.org/receipts"><span class="eyebrow">Paid calls settled</span><b id="sCalls">–</b><span class="src">signed receipts on the rail · open the ledger</span></a>
