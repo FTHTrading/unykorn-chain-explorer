@@ -1,10 +1,11 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const LABEL = { desk: "Desk records", rail: "Payments (x402 + MPP)", agents: "Agent IDs (ERC-8004)" };
+  const LABEL = { desk: "Desk records · record chain", rail: "Payments · record chain", agents: "Agent IDs · record chain", "uny:desk": "Desk records · UnyKorn Chain", "uny:rail": "Payments · UnyKorn Chain", "uny:agents": "Agent IDs · UnyKorn Chain" };
   const BASE_TX = "https://basescan.org/tx/";
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function when(iso) { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); }
+  const num = (n) => (n == null ? "–" : Number(n).toLocaleString());
   function short(h) { return h ? h.slice(0, 10) + "…" + h.slice(-6) : ""; }
   function pill(cls, text) { return el("span", "pill " + cls, text); }
   function link(href, text) { const a = el("a", "mono", text); a.href = href; a.rel = "noopener"; a.target = "_blank"; return a; }
@@ -19,7 +20,7 @@
     $("cpWallet").textContent = "checkpoint wallet " + short(o.chain.checkpoint_wallet);
 
     const st = $("streams"); st.textContent = "";
-    ["rail", "agents", "desk"].forEach((k) => {
+    ["uny:rail", "uny:agents", "uny:desk", "rail", "agents", "desk"].forEach((k) => {
       const s = o.streams.find((x) => x.stream === k); if (!s) return;
       const t = el("div", "tile");
       t.appendChild(el("span", "name", LABEL[k] || k));
@@ -63,27 +64,38 @@
     return level[0];
   }
 
+
+  async function verifyPath(leaf, path) {
+    let h = leaf;
+    for (const step of path) { const c = new Uint8Array(64); if (step.side === "right") { c.set(hexBytes(h)); c.set(hexBytes(step.hash), 32); } else { c.set(hexBytes(step.hash)); c.set(hexBytes(h), 32); } h = await sha256Hex(c); }
+    return h;
+  }
+  async function renderVerify(out, r) {
+    out.textContent = "";
+    if (r.error) { out.appendChild(el("span", "bad", r.error)); return; }
+    if (!r.found) { out.appendChild(el("span", "bad", "Not found. New payments are recorded within 15 minutes; check the id and try again.")); return; }
+    let allOk = true;
+    const lines = [];
+    for (const rec of r.records) {
+      const a = rec.anchor;
+      const where = rec.chain + ": batch #" + a.seq + " (" + a.count + " records), block " + num(a.block) + ", " + when(a.at);
+      if (!rec.path) { lines.push(["ok", "Recorded on " + where]); continue; }
+      const ok = (await verifyPath(rec.leaf, rec.path)) === a.root;
+      allOk = allOk && ok;
+      lines.push([ok ? "ok" : "bad", (ok ? "Verified on " : "Mismatch on ") + where]);
+    }
+    out.appendChild(el("span", allOk ? "ok" : "bad", allOk ? "Verified: this record's fingerprint is part of the batches written to " + r.records.map((x) => x.chain).join(" and ") + "." : "Mismatch: a rebuilt fingerprint does not match its batch."));
+    lines.forEach(([cls, t]) => out.appendChild(el("span", null, t)));
+    if (r.ref_type === "receipt" && /^g402-/.test(r.ref_id)) { const p = el("span"); p.appendChild(document.createTextNode("The signed receipt itself: ")); p.appendChild(link("https://twin.unykorn.org/receipts/" + encodeURIComponent(r.ref_id), r.ref_id)); out.appendChild(p); }
+  }
   $("verifyForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const out = $("verifyOut"); out.textContent = "";
     const ref = $("ref").value.trim();
     if (!ref) { out.appendChild(el("span", "bad", "Enter a receipt id first.")); return; }
     out.appendChild(el("span", null, "Checking…"));
-    try {
-      const r = await (await fetch("/api/verify?ref=" + encodeURIComponent(ref))).json();
-      out.textContent = "";
-      if (r.error) { out.appendChild(el("span", "bad", r.error)); return; }
-      if (!r.found) { out.appendChild(el("span", "bad", "Not found. New payments are written within 15 minutes; check the id and try again.")); return; }
-      const a = r.anchor;
-      const where = (LABEL[a.stream] || a.stream) + " batch #" + a.seq + " (" + a.count + " records), UnyKorn block " + Number(a.block).toLocaleString() + ", " + when(a.at) + ".";
-      if (!r.leaves) { out.appendChild(el("span", "ok", "Recorded")); out.appendChild(el("span", null, where)); return; }
-      const root = await merkleRoot(r.leaves);
-      const ok = root === a.root && r.leaves[r.index] === r.leaf;
-      out.appendChild(el("span", ok ? "ok" : "bad", ok ? "Verified: this record is part of the batch written to UnyKorn Chain." : "Mismatch: the rebuilt fingerprint does not match the batch."));
-      out.appendChild(el("span", null, where));
-      out.appendChild(el("span", "mono", "record fingerprint " + short(r.leaf) + " · batch fingerprint " + short(a.root)));
-      if (r.ref_type === "receipt" && /^g402-/.test(r.ref_id)) { const p = el("span"); p.appendChild(document.createTextNode("Signed receipt on the rail: ")); p.appendChild(link("https://twin.unykorn.org/receipts/" + encodeURIComponent(r.ref_id), r.ref_id)); out.appendChild(p); }
-    } catch (err) { out.textContent = ""; out.appendChild(el("span", "bad", "The check could not run just now. Try again in a minute.")); }
+    try { await renderVerify(out, await (await fetch("/api/verify?ref=" + encodeURIComponent(ref), { cache: "no-store" })).json()); }
+    catch (err) { out.textContent = ""; out.appendChild(el("span", "bad", "The check could not run just now. Try again in a minute.")); }
   });
 
   load();

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UnyKorn · Investor FAQ</title>
+<meta name="description" content="Short, accurate answers to the questions investors ask about UnyKorn, Genesis402 and UnyKorn Chain.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar glass">
+    <a class="brand" href="/"><img src="/mark.svg" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
+    <nav class="links" aria-label="Pages"><a href="/">Overview</a><a href="/investors">Investors</a><a href="/demo">2-minute demo</a><a href="/faq">FAQ</a><a href="https://proof.unykorn.org">Live record</a></nav>
+  </div>
+  <article class="card prose">
+<h2>UnyKorn: Investor FAQ</h2>
+<p>Short answers to the questions we hear most. Live figures come from <span class="mono">https://chain.unykorn.ai/api/site</span>, fetched 10 Oct 2026 at 12:37 UTC.</p>
+<h3>1. What does UnyKorn do?</h3>
+<p>UnyKorn runs Genesis402 at <a href="https://twin.unykorn.org.">twin.unykorn.org.</a> It is a catalog of paid APIs for AI agents. Agents pay per call in USDC. Every paid call comes back with an Ed25519-signed receipt.</p>
+<h3>2. How do agents pay?</h3>
+<p>They pay in USDC over x402 on Base, Polygon or Solana, or over MPP. The agent asks for a service, pays the stated price, and gets the answer with a receipt. No account or subscription is needed.</p>
+<h3>3. Is it live?</h3>
+<p>Yes. At fetch time the rail had 370 paid services live and 1,083 paid calls with signed receipts. 713 of those calls came from outside wallets, meaning wallets UnyKorn neither controls nor funded. The rail has been monitored since 27 Sep 2026. Check the current figures at <a href="https://chain.unykorn.ai.">chain.unykorn.ai.</a></p>
+<h3>4. What is your revenue?</h3>
+<p>Revenue is early. We do not quote dollar revenue in this pack. We point to paid calls and outside wallets because anyone can check them.</p>
+<h3>5. How can I check your numbers myself?</h3>
+<p>Open <a href="https://chain.unykorn.ai">chain.unykorn.ai</a> and press <strong>Verify</strong> on receipt <span class="mono">g402-22fd3c6e1963d1e5</span>. Your browser rebuilds the fingerprint and checks it against the record chain. Then open <a href="https://proof.unykorn.org">proof.unykorn.org</a> and the latest Base checkpoint on basescan. The demo script walks through it in 2 minutes.</p>
+<h3>6. What is the record chain?</h3>
+<p>It is UnyKorn's running record. Every receipt, agent ID card and internal record is fingerprinted onto it every 15 minutes. Once a day, a fingerprint of the whole chain is written to Base. Only fingerprints are published. The public explorer is <a href="https://proof.unykorn.org.">proof.unykorn.org.</a></p>
+<h3>7. Why write a fingerprint to Base?</h3>
+<p>Base is a public chain UnyKorn does not control. If an earlier record changed, it would no longer match the fingerprint on Base. Anyone can see that mismatch. This makes changes visible. It does not stop someone from trying.</p>
+<h3>8. What is the MCP server?</h3>
+<p>It is a hosted server that lets AI assistants use the rail as tools. It is published on npm as <span class="mono">genesis402-mcp</span>. At fetch time it had served 42,202 requests.</p>
+<h3>9. What are the agent identities on Base?</h3>
+<p>UnyKorn has 22 ERC-8004 agent identities on Base. ERC-8004 is a registry for on-chain agent ID cards. Each card is also fingerprinted onto the record chain.</p>
+<h3>10. What is UnyKorn Chain?</h3>
+<p>It is our own network, built in Rust on the Polkadot SDK (stable2606-2). It uses Aura for block production and GRANDPA for finality. Its native coin, UNY, pays network fees. It is in beta on four validators. Every receipt, agent ID card and internal record is now written to it every 15 minutes, alongside the record chain, and the Verify button checks both. It passed 9/9 unit tests and 11/11 end-to-end tests before launch.</p>
+<h3>11. Who runs the validators?</h3>
+<p>UnyKorn runs every validator today. That is a real limit, and we say so. The next milestones are validators spread across several providers, then an open validator set that outside operators can join by rule, then on-chain governance. These are milestones, not dates.</p>
+<h3>12. Who is behind UnyKorn, and how do I reach you?</h3>
+<p>UnyKorn LLC is a Wyoming LLC formed in 2026. Kevan Burns is Founder and CEO. Email kevan@unykorn.org.</p>
+<p class="note">UnyKorn LLC, Wyoming. This material describes technology and live operations. It is not an offer to sell, or a solicitation of an offer to buy, any security or token, and it is not financial, legal or tax advice.</p>
+  </article>
+</div>
+</body>
+</html>

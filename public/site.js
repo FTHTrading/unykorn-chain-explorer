@@ -48,28 +48,51 @@
     return level[0];
   }
 
+
+  async function verifyPath(leaf, path) {
+    let h = leaf;
+    for (const step of path) { const c = new Uint8Array(64); if (step.side === "right") { c.set(hexBytes(h)); c.set(hexBytes(step.hash), 32); } else { c.set(hexBytes(step.hash)); c.set(hexBytes(h), 32); } h = await sha256Hex(c); }
+    return h;
+  }
+  async function renderVerify(out, r) {
+    out.textContent = "";
+    if (r.error) { out.appendChild(el("span", "bad", r.error)); return; }
+    if (!r.found) { out.appendChild(el("span", "bad", "Not found. New payments are recorded within 15 minutes; check the id and try again.")); return; }
+    let allOk = true;
+    const lines = [];
+    for (const rec of r.records) {
+      const a = rec.anchor;
+      const where = rec.chain + ": batch #" + a.seq + " (" + a.count + " records), block " + num(a.block) + ", " + when(a.at);
+      if (!rec.path) { lines.push(["ok", "Recorded on " + where]); continue; }
+      const ok = (await verifyPath(rec.leaf, rec.path)) === a.root;
+      allOk = allOk && ok;
+      lines.push([ok ? "ok" : "bad", (ok ? "Verified on " : "Mismatch on ") + where]);
+    }
+    out.appendChild(el("span", allOk ? "ok" : "bad", allOk ? "Verified: this record's fingerprint is part of the batches written to " + r.records.map((x) => x.chain).join(" and ") + "." : "Mismatch: a rebuilt fingerprint does not match its batch."));
+    lines.forEach(([cls, t]) => out.appendChild(el("span", null, t)));
+    if (r.ref_type === "receipt" && /^g402-/.test(r.ref_id)) { const p = el("span"); p.appendChild(document.createTextNode("The signed receipt itself: ")); p.appendChild(link("https://twin.unykorn.org/receipts/" + encodeURIComponent(r.ref_id), r.ref_id)); out.appendChild(p); }
+  }
   $("verifyForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const out = $("verifyOut"); out.textContent = "";
     const ref = $("ref").value.trim();
     if (!ref) { out.appendChild(el("span", "bad", "Enter a receipt id first.")); return; }
     out.appendChild(el("span", null, "Checking…"));
-    try {
-      const r = await (await fetch("/api/verify?ref=" + encodeURIComponent(ref))).json();
-      out.textContent = "";
-      if (r.error) { out.appendChild(el("span", "bad", r.error)); return; }
-      if (!r.found) { out.appendChild(el("span", "bad", "Not found. New payments are recorded within 15 minutes; check the id and try again.")); return; }
-      const a = r.anchor;
-      const where = (LABEL[a.stream] || a.stream) + " batch #" + a.seq + " (" + a.count + " records), block " + num(a.block) + ", " + when(a.at) + ".";
-      if (!r.leaves) { out.appendChild(el("span", "ok", "Recorded")); out.appendChild(el("span", null, where)); return; }
-      const root = await merkleRoot(r.leaves);
-      const ok = root === a.root && r.leaves[r.index] === r.leaf;
-      out.appendChild(el("span", ok ? "ok" : "bad", ok ? "Verified: this payment is part of the batch written to UnyKorn Chain." : "Mismatch: the rebuilt fingerprint does not match the batch."));
-      out.appendChild(el("span", null, where));
-      if (r.ref_type === "receipt" && /^g402-/.test(r.ref_id)) { const p = el("span"); p.appendChild(document.createTextNode("The signed receipt itself: ")); p.appendChild(link("https://twin.unykorn.org/receipts/" + encodeURIComponent(r.ref_id), r.ref_id)); out.appendChild(p); }
-    } catch (err) { out.textContent = ""; out.appendChild(el("span", "bad", "The check could not run just now. Try again in a minute.")); }
+    try { await renderVerify(out, await (await fetch("/api/verify?ref=" + encodeURIComponent(ref), { cache: "no-store" })).json()); }
+    catch (err) { out.textContent = ""; out.appendChild(el("span", "bad", "The check could not run just now. Try again in a minute.")); }
   });
 
+  async function loadListings() {
+    try {
+      const l = await (await fetch("/api/listings", { cache: "no-store" })).json();
+      if (l.npm) { $("npmV").textContent = l.npm.version ? "v" + l.npm.version : "npm"; $("npmMonth").textContent = num(l.npm.downloads_month); $("npmWeek").textContent = num(l.npm.downloads_week); }
+      if (l.mcp_registry) { $("regV").textContent = l.mcp_registry.listed ? "Listed" + (l.mcp_registry.latest_version ? " · v" + l.mcp_registry.latest_version : "") : "Checking"; }
+      if (l.bazaar) { $("bzOurs").textContent = num(l.bazaar.our_listed); $("bzAll").textContent = num(l.bazaar.total_resources); $("bzSellers").textContent = num(l.bazaar.total_sellers); $("bzWhen").textContent = l.bazaar.measured_at ? "Measured by our monitor " + when(l.bazaar.measured_at) + "." : ""; }
+    } catch (e) {}
+  }
+
   load();
+  loadListings();
   setInterval(load, 60000);
+  setInterval(loadListings, 600000);
 })();

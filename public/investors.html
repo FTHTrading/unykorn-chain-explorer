@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UnyKorn One-Pager</title>
+<link rel="stylesheet" href="/investors.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <img src="/mark.svg" alt="UnyKorn Gate Mark">
+    <div class="brand">UnyKorn<small>UnyKorn LLC · Wyoming</small></div>
+    <div class="tagline">Payment rails for AI agents. Every paid call comes back with a signed receipt.</div>
+  </header>
+
+  <div class="grid">
+
+    <section>
+      <h2>What UnyKorn does</h2>
+      <p>UnyKorn runs <strong>Genesis402</strong> at <a href="https://twin.unykorn.org">twin.unykorn.org</a>. It is a catalog of paid APIs for AI agents.</p>
+      <p>Agents pay per call in USDC. They pay over x402 on Base, Polygon or Solana, or over MPP. There is no account and no subscription.</p>
+      <p>Every paid call comes back with an Ed25519-signed receipt. A hosted MCP server, published on npm as <span class="mono">genesis402-mcp</span>, lets AI assistants use the rail as tools.</p>
+    </section>
+
+    <section>
+      <h2>Why now</h2>
+      <p>AI agents can now pay for one API call at a time. x402 and MPP turn a payment into a normal web request. The agent asks, pays in USDC, and gets the answer.</p>
+      <p>A buyer still needs proof of what they paid for. UnyKorn signs every receipt and records a fingerprint of it on its record chain every 15 minutes. Once a day, a fingerprint of that chain goes to Base, a public chain UnyKorn does not control.</p>
+    </section>
+
+    <section class="full">
+      <h2>What is live</h2>
+      <div class="stats">
+        <div class="stat"><span class="num">370</span><span class="lbl">paid services live</span></div>
+        <div class="stat"><span class="num">1,083</span><span class="lbl">paid calls with signed receipts</span></div>
+        <div class="stat"><span class="num">713</span><span class="lbl">paid calls from outside wallets</span></div>
+        <div class="stat"><span class="num">42,202</span><span class="lbl">requests to the hosted MCP server</span></div>
+        <div class="stat"><span class="num">22</span><span class="lbl">ERC-8004 agent identities on Base</span></div>
+        <div class="stat"><span class="num">27 Sep 2026</span><span class="lbl">rail monitored since</span></div>
+      </div>
+      <p class="src">Source: <span class="mono">chain.unykorn.ai/api/site</span>, fetched 10 Oct 2026 at 12:37 UTC. Record chain height at fetch: <span class="mono">6,780</span>. Latest Base checkpoint: record chain block <span class="mono">4,041</span>, Base block <span class="mono">52,420,306</span>, tx <span class="mono">0xd0f4388c…20b3a560</span> at 10:59 UTC. Figures move; open the live site for current values.</p>
+    </section>
+
+    <section>
+      <h2>Check it yourself in 2 minutes</h2>
+      <ol>
+        <li>Open <a href="https://chain.unykorn.ai">chain.unykorn.ai</a>. The numbers load live.</li>
+        <li>Under "Verify a real payment", enter <span class="mono">g402-22fd3c6e1963d1e5</span> and press <strong>Verify</strong>. Your browser rebuilds the fingerprint and checks it against the record chain.</li>
+        <li>Open the signed receipt link it shows. It names the payment transaction and a hash of the result.</li>
+        <li>Open <a href="https://proof.unykorn.org">proof.unykorn.org</a>, then the latest Base checkpoint on basescan.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Roadmap: milestones, not promises</h2>
+      <ul>
+        <li><span class="live">LIVE</span>Genesis402 rail, signed receipts, hosted MCP server, agent IDs, record chain with daily Base checkpoint.</li>
+        <li><span class="beta">BETA</span>UnyKorn Chain, our own network. Rust on Polkadot SDK, Aura + GRANDPA finality, native coin UNY for fees. 9/9 unit tests and 11/11 end-to-end tests pass on a running chain.</li>
+        <li><span class="next">NEXT</span>Validators across several providers.</li>
+        <li><span class="next">NEXT</span>An open validator set that outside operators can join by rule.</li>
+        <li><span class="next">NEXT</span>On-chain governance.</li>
+      </ul>
+      <p class="src">UnyKorn runs every validator today.</p>
+    </section>
+
+    <section class="full contact">
+      <div><strong>Kevan Burns</strong>, Founder and CEO · <a href="mailto:kevan@unykorn.org">kevan@unykorn.org</a></div>
+      <div class="mono"><a href="https://chain.unykorn.ai">chain.unykorn.ai</a> · <a href="https://proof.unykorn.org">proof.unykorn.org</a></div>
+    </section>
+
+  </div>
+
+  <footer>UnyKorn LLC, Wyoming. This material describes technology and live operations. It is not an offer to sell, or a solicitation of an offer to buy, any security or token, and it is not financial, legal or tax advice.</footer>
+
+</div>
+</body>
+</html>

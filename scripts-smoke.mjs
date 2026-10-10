@@ -21,7 +21,8 @@ ok("api/site chain healthy", api.chain && api.chain.ok === true, api.chain && ap
 ok("api/site has a Base checkpoint", api.latest_checkpoint && /^0x[0-9a-f]{64}$/.test(api.latest_checkpoint.base_tx));
 ok("api/site carries no money or private fields", !/gross|usd|payer|author|text|email/i.test(JSON.stringify(api)));
 const v = JSON.parse((await get("https://chain.unykorn.ai/api/verify?ref=g402-22fd3c6e1963d1e5")).text);
-ok("verify finds a real receipt", v.found === true && v.anchor && v.anchor.stream === "rail");
+ok("verify finds a real receipt on both chains", v.found === true && v.records && v.records.some((r) => r.chain === "UnyKorn Chain") && v.records.some((r) => r.chain === "Record chain"), JSON.stringify(v).slice(0, 160));
+ok("verify returns a proof path, not the whole batch", v.records && v.records.every((r) => Array.isArray(r.path)) && !("leaves" in v));
 const hidden = JSON.parse((await get("https://chain.unykorn.ai/api/verify?ref=PLUG-1@2026-10-10T10:30:00Z")).text);
 ok("desk records hidden from public verify", hidden.found === false);
 const post = await fetch("https://chain.unykorn.ai/api/verify", { method: "POST" });
@@ -32,6 +33,18 @@ const rpcRead = await fetch("https://chain.unykorn.ai/api/uny", { method: "POST"
 ok("public RPC read works (UNY)", rpcRead.result && rpcRead.result.tokenSymbol === "UNY", JSON.stringify(rpcRead).slice(0, 120));
 const rpcWrite = await fetch("https://chain.unykorn.ai/api/uny", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "author_submitExtrinsic", params: ["0x00"] }) });
 ok("public RPC refuses transactions", rpcWrite.status === 403, rpcWrite.status);
+const lst = JSON.parse((await get("https://chain.unykorn.ai/api/listings")).text);
+ok("listings: npm version and downloads live", lst.npm && /^\d+\.\d+\.\d+$/.test(lst.npm.version || "") && lst.npm.downloads_month > 0, JSON.stringify(lst.npm));
+ok("listings: MCP Registry entry found", lst.mcp_registry && lst.mcp_registry.listed === true, JSON.stringify(lst.mcp_registry));
+ok("listings: Bazaar standing live", lst.bazaar && lst.bazaar.our_listed > 0, JSON.stringify(lst.bazaar));
+for (const u of ["https://twin.unykorn.org/status", "https://twin.unykorn.org/receipts", "https://twin.unykorn.org/agents", "https://twin.unykorn.org/mcp", "https://8004scan.io/agents/base/95721", "https://www.x402scan.com/server/twin.unykorn.org", "https://github.com/FTHTrading/genesis402-agent-kit", "https://smithery.ai/servers/kevanbtc/genesis402-mcp"]) {
+  const r = await fetch(u, { redirect: "follow", headers: { "user-agent": "Mozilla/5.0 unykorn-smoke" } }).catch(() => ({ status: 0 }));
+  ok("link opens: " + u, r.status === 200, r.status);
+}
+for (const [path, needle] of [["/investors", "Payment rails for AI agents"], ["/faq", "Investor FAQ"], ["/demo", "2-Minute Live Demo"]]) {
+  const r = await get("https://chain.unykorn.ai" + path);
+  ok("page " + path + " live", r.r.status === 200 && r.text.includes(needle) && /not an offer to sell/.test(r.text), r.r.status);
+}
 for (const c of checks) console.log((c.pass ? "PASS " : "FAIL ") + c.name + (c.pass ? "" : "  -> " + c.detail));
 const failed = checks.filter((c) => !c.pass).length;
 console.log(`${checks.length - failed}/${checks.length} live checks passed`);

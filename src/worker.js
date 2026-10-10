@@ -1,8 +1,9 @@
 // proof.unykorn.org — public, read-only view of UnyKorn Chain records. No logins, no writes, no personal data.
 import { chainHealthOf } from "./health.js";
-import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL } from "./queries.js";
+import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, chainOf, PUBLIC_VERIFY_STREAMS } from "./queries.js";
 import { fetchRail } from "./rail.js";
 import { screen, UNY_ORIGIN } from "./unyrpc.js";
+import { fetchListings } from "./listings.js";
 
 function json(data, status = 200, maxAge = 60) {
   return new Response(JSON.stringify(data), {
@@ -35,17 +36,57 @@ async function overview(env) {
   });
 }
 
+async function sha256Pair(a, b) {
+  const buf = new Uint8Array(64);
+  for (let k = 0; k < 32; k++) { buf[k] = parseInt(a.substr(k * 2, 2), 16); buf[32 + k] = parseInt(b.substr(k * 2, 2), 16); }
+  const d = await crypto.subtle.digest("SHA-256", buf);
+  return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+// Sibling path leaf -> root (pairwise SHA-256, odd node duplicated; same tree as the anchor jobs).
+async function merklePath(leaves, index) {
+  const path = [];
+  let level = leaves.slice(), i = index;
+  while (level.length > 1) {
+    const isRight = i % 2 === 1;
+    path.push({ side: isRight ? "left" : "right", hash: isRight ? level[i - 1] : (level[i + 1] || level[i]) });
+    const next = [];
+    for (let k = 0; k < level.length; k += 2) next.push(await sha256Pair(level[k], level[k + 1] || level[k]));
+    level = next; i = Math.floor(i / 2);
+  }
+  return path;
+}
+
+// A payment receipt or agent card is recorded on both chains; return a proof for each.
 async function verify(env, url) {
   const ref = cleanRef(url.searchParams.get("ref"));
   if (!ref) return json({ error: "Enter a receipt id such as g402-22fd3c6e1963d1e5." }, 400);
-  const leaf = await env.DB.prepare("SELECT leaf, stream, seq, ref_type, ref_id, idx FROM anchor_leaves WHERE ref_id = ? AND stream IN ('rail', 'agents') ORDER BY seq DESC LIMIT 1").bind(ref).first();
-  if (!verifyAllowed(leaf)) return json({ found: false });
-  const [anchor, leaves] = await Promise.all([
-    env.DB.prepare("SELECT stream, seq, root, prev_root, count, first_ref, last_ref, tx, block, at FROM anchors WHERE stream = ? AND seq = ?").bind(leaf.stream, leaf.seq).first(),
-    env.DB.prepare("SELECT leaf FROM anchor_leaves WHERE stream = ? AND seq = ? ORDER BY idx").bind(leaf.stream, leaf.seq).all(),
-  ]);
-  const list = leaves.results.map((r) => r.leaf);
-  return json({ found: true, ref_id: leaf.ref_id, ref_type: leaf.ref_type, leaf: leaf.leaf, index: leaf.idx, anchor: anchor && publicBatch(anchor), leaves: anchor && list.length === anchor.count ? list : null });
+  const marks = PUBLIC_VERIFY_STREAMS.map(() => "?").join(",");
+  const rows = (await env.DB.prepare(`SELECT leaf, stream, seq, ref_type, ref_id, idx FROM anchor_leaves WHERE ref_id = ? AND stream IN (${marks}) ORDER BY stream, seq DESC`).bind(ref, ...PUBLIC_VERIFY_STREAMS).all()).results;
+  // Per stream, prefer the newest batch whose full leaf list is on file (a few setup-time batches are incomplete).
+  const byStream = new Map();
+  for (const r of rows) if (verifyAllowed(r)) { if (!byStream.has(r.stream)) byStream.set(r.stream, []); byStream.get(r.stream).push(r); }
+  if (!byStream.size) return json({ found: false });
+  const records = [];
+  for (const candidates of byStream.values()) {
+    let chosen = null;
+    for (const leaf of candidates.slice(0, 5)) {
+      const [anchor, leaves] = await Promise.all([
+        env.DB.prepare("SELECT stream, seq, root, prev_root, count, first_ref, last_ref, tx, block, at FROM anchors WHERE stream = ? AND seq = ?").bind(leaf.stream, leaf.seq).first(),
+        env.DB.prepare("SELECT leaf FROM anchor_leaves WHERE stream = ? AND seq = ? ORDER BY idx").bind(leaf.stream, leaf.seq).all(),
+      ]);
+      const list = leaves.results.map((r) => r.leaf);
+      const complete = anchor && list.length === anchor.count && list[leaf.idx] === leaf.leaf;
+      const rec = { chain: chainOf(leaf.stream), leaf: leaf.leaf, index: leaf.idx, anchor: anchor && publicBatch(anchor), path: complete ? await merklePath(list, leaf.idx) : null };
+      if (!chosen || (complete && !chosen.path)) chosen = rec;
+      if (complete) break;
+    }
+    records.push(chosen);
+  }
+  const best = new Map([...byStream].map(([k, v]) => [k, v[0]]));
+  records.sort((a, b) => (a.chain === "UnyKorn Chain" ? -1 : 1));
+  const first = [...best.values()][0];
+  return json({ found: true, ref_id: first.ref_id, ref_type: first.ref_type, records });
 }
 
 async function unyCall(method, params = []) {
@@ -79,10 +120,23 @@ async function unyGateway(request) {
   return new Response(await r.text(), { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" } });
 }
 
+// Ecosystem listings (npm, MCP Registry, Smithery, Coinbase Bazaar, x402scan, 8004scan). Cached 1 hour at the edge.
+async function listings(ctx) {
+  const cache = caches.default;
+  const key = new Request("https://chain.unykorn.ai/api/listings-cache-v1");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const res = json({ ...(await fetchListings()), generated_at: new Date().toISOString() }, 200, 600);
+  res.headers.set("cache-control", "public, max-age=3600");
+  ctx.waitUntil(cache.put(key, res.clone()));
+  res.headers.set("cache-control", "public, max-age=600");
+  return res;
+}
+
 // Combined live figures for the investor site (chain.unykorn.ai): rail + chain. Cached 60 s at the edge.
 async function site(env, ctx) {
   const cache = caches.default;
-  const key = new Request("https://chain.unykorn.ai/api/site-cache-v2");
+  const key = new Request("https://chain.unykorn.ai/api/site-cache-v3");
   const hit = await cache.match(key);
   if (hit) return hit;
   const [rail, hb, stats, cp, agents, uny] = await Promise.all([
@@ -119,6 +173,7 @@ export default {
     try {
       if (url.pathname === "/api/overview") return await overview(env);
       if (url.pathname === "/api/site") return await site(env, ctx);
+      if (url.pathname === "/api/listings") return await listings(ctx);
       if (url.pathname === "/api/uny-health") { const u = await unyStatus(); const ok = u.ok && u.finalized > 0 && u.peers >= 1; return json({ ok, reason: ok ? "producing and finalizing blocks" : "UnyKorn Chain not answering or not finalizing" }, ok ? 200 : 503, 30); }
       if (url.pathname === "/api/verify") return await verify(env, url);
       if (url.pathname === "/api/health") { const h = chainHealthOf(await kv(env, "chain_heartbeat"), Date.now()); return json({ ok: h.ok, reason: h.reason }, h.ok ? 200 : 503, 30); }
