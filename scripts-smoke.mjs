@@ -26,6 +26,12 @@ const hidden = JSON.parse((await get("https://chain.unykorn.ai/api/verify?ref=PL
 ok("desk records hidden from public verify", hidden.found === false);
 const post = await fetch("https://chain.unykorn.ai/api/verify", { method: "POST" });
 ok("writes refused", post.status === 405, post.status);
+ok("api/site UnyKorn Chain Beta answering", api.uny && api.uny.ok === true && api.uny.chain === "UnyKorn Chain Beta", JSON.stringify(api.uny));
+ok("UnyKorn Chain finalizing", api.uny && api.uny.finalized > 0, api.uny && api.uny.finalized);
+const rpcRead = await fetch("https://chain.unykorn.ai/api/uny", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "system_properties", params: [] }) }).then((r) => r.json());
+ok("public RPC read works (UNY)", rpcRead.result && rpcRead.result.tokenSymbol === "UNY", JSON.stringify(rpcRead).slice(0, 120));
+const rpcWrite = await fetch("https://chain.unykorn.ai/api/uny", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "author_submitExtrinsic", params: ["0x00"] }) });
+ok("public RPC refuses transactions", rpcWrite.status === 403, rpcWrite.status);
 for (const c of checks) console.log((c.pass ? "PASS " : "FAIL ") + c.name + (c.pass ? "" : "  -> " + c.detail));
 const failed = checks.filter((c) => !c.pass).length;
 console.log(`${checks.length - failed}/${checks.length} live checks passed`);

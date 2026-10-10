@@ -11,7 +11,7 @@
 
   async function load() {
     let o;
-    try { o = await (await fetch("/api/site")).json(); } catch (e) { $("livePill").textContent = "Live figures unavailable right now"; return; }
+    try { o = await (await fetch("/api/site", { cache: "no-store" })).json(); } catch (e) { $("livePill").textContent = "Live figures unavailable right now"; return; }
     const r = o.rail || {};
     const allUp = r.rail_up && r.monitor_healthy && o.chain && o.chain.ok;
     const lp = $("livePill"); lp.className = "pill " + (allUp ? "st-OK" : "st-WARN"); lp.textContent = allUp ? "All systems live" : "Some systems need attention";
@@ -28,6 +28,12 @@
     const rows = [["Status", o.chain.reason], ["Current block", num(o.chain.height)], ["Batches written", num(o.chain.batches)]];
     if (o.latest_checkpoint) rows.push(["Latest Base checkpoint", link("https://basescan.org/tx/" + o.latest_checkpoint.base_tx, short(o.latest_checkpoint.base_tx))]);
     rows.forEach(([k, v]) => { kv.appendChild(el("dt", null, k)); const dd = el("dd", "mono"); if (typeof v === "string") dd.textContent = v; else dd.appendChild(v); kv.appendChild(dd); });
+
+    const u = o.uny || {};
+    const up = $("unyPill"); up.className = "pill " + (u.ok ? "st-OK" : "st-WARN"); up.textContent = u.ok ? "Beta · live" : "Beta · not answering";
+    const ukv = $("unyKv"); ukv.textContent = "";
+    if (u.ok) [["Network", u.chain], ["Latest block", num(u.best)], ["Finalized block", num(u.finalized)], ["Connected peers", num(u.peers)], ["Fee coin", u.token], ["Runtime", u.runtime + " v" + u.spec_version], ["Genesis", short(u.genesis)]]
+      .forEach(([k, v]) => { ukv.appendChild(el("dt", null, k)); ukv.appendChild(el("dd", "mono", String(v))); });
   }
 
   async function sha256Hex(bytes) { const d = await crypto.subtle.digest("SHA-256", bytes); return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join(""); }

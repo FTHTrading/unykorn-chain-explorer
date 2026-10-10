@@ -11,7 +11,7 @@
 
   async function load() {
     let o;
-    try { const r = await fetch("/api/overview"); o = await r.json(); } catch (e) { $("healthReason").textContent = "The record could not be loaded just now. Try again in a minute."; return; }
+    try { const r = await fetch("/api/overview", { cache: "no-store" }); o = await r.json(); } catch (e) { $("healthReason").textContent = "The record could not be loaded just now. Try again in a minute."; return; }
     const hp = $("healthPill"); hp.textContent = "";
     hp.appendChild(pill(o.health.ok ? "st-OK" : "st-DOWN", o.health.ok ? "Producing blocks" : "Needs attention"));
     $("height").textContent = o.health.height != null ? "block " + o.health.height.toLocaleString() : "";

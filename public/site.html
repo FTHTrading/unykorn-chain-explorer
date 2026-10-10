@@ -69,7 +69,7 @@
         <tr><td>Hosted MCP server</td><td><span class="pill st-OK">Live</span></td><td>Lets AI assistants use the rail as tools; published on npm as genesis402-mcp</td></tr>
         <tr><td>Record chain and daily Base checkpoint</td><td><span class="pill st-OK">Live</span></td><td>Fingerprints of every receipt, agent card and internal record, every 15 minutes</td></tr>
         <tr><td>Public proof explorer</td><td><span class="pill st-OK">Live</span></td><td>proof.unykorn.org: browse batches, checkpoints, verify records</td></tr>
-        <tr><td>UnyKorn Chain (Rust, Polkadot SDK)</td><td><span class="pill st-BUILD">Building</span></td><td>UnyKorn's own network with deterministic finality; beta in progress</td></tr>
+        <tr><td>UnyKorn Chain (Rust, Polkadot SDK)</td><td><span class="pill st-WARN">Beta</span></td><td>UnyKorn's own network with deterministic finality, running on 4 validators; public read access at chain.unykorn.ai/api/uny</td></tr>
         <tr><td>AI phone desk</td><td><span class="pill st-BUILD">Building</span></td><td>AI assistants on dedicated phone lines for partners and customers</td></tr>
       </tbody>
     </table></div>
@@ -85,8 +85,9 @@
         <p class="note">Open <a href="https://proof.unykorn.org">proof.unykorn.org</a> to browse every batch and checkpoint.</p>
       </div>
       <div class="card">
-        <div class="row spread"><h3>Our own network</h3><span class="pill st-BUILD">Building</span></div>
-        <p>UnyKorn Chain is being built in Rust on the Polkadot SDK, the framework behind Polkadot, with deterministic finality. UnyKorn will run the validators at launch.</p>
+        <div class="row spread"><h3>Our own network</h3><span id="unyPill" class="pill st-BUILD">…</span></div>
+        <p>UnyKorn Chain is written in Rust on the Polkadot SDK, the framework behind Polkadot, with deterministic finality (GRANDPA). The beta network runs on four validators operated by UnyKorn.</p>
+        <dl class="kvs" id="unyKv"></dl>
         <p class="note">Milestones after launch: validators spread across providers, an open validator set that outside operators can join by rule, and on-chain governance for upgrades.</p>
       </div>
     </div>
