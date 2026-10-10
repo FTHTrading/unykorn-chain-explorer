@@ -1,0 +1,20 @@
+name = "unykorn-chain-explorer"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+workers_dev = false
+
+routes = [{ pattern = "proof.unykorn.org", custom_domain = true }]
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+# Same database as desk.unykorn.org; this Worker only runs SELECT queries on the ledger tables.
+[[d1_databases]]
+binding = "DB"
+database_name = "unykorn-desk"
+database_id = "b2b1217e-4b36-4866-9472-8ba0574a4bea"
+
+[observability]
+enabled = true

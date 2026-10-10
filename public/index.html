@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UnyKorn Chain</title>
+<meta name="description" content="UnyKorn LLC's chain of record: fingerprints of every Genesis402 payment receipt, agent ID card and desk record, checkpointed daily on Base.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar glass">
+    <a class="brand" href="/"><img src="/mark.svg" alt="" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span><span class="prod">Chain</span></a>
+    <span class="row"><span id="healthPill"></span><span class="note mono" id="height"></span></span>
+  </div>
+
+  <header class="hero">
+    <span class="eyebrow">Chain of record · chainId 37332</span>
+    <h1>UnyKorn Chain</h1>
+    <p class="lede">UnyKorn LLC's record of its own activity. Every payment receipt from the Genesis402 rail, every agent ID card and every internal desk record is fingerprinted and written here every 15 minutes. Once a day, a fingerprint of the whole chain is written to Base, a public blockchain, so anyone can check that this record has not been changed since.</p>
+    <p class="note" id="healthReason"></p>
+  </header>
+
+  <section class="block">
+    <h2>What is recorded</h2>
+    <div class="tiles" id="streams"><div class="empty">Loading the record counts…</div></div>
+  </section>
+
+  <section class="block">
+    <form class="card" id="verifyForm" novalidate>
+      <h2>Verify a payment receipt or agent ID</h2>
+      <p class="note">Enter a Genesis402 receipt id (it comes back with every paid call) or an agent card id. Your browser rebuilds the batch fingerprint from its parts and compares it with the one written to UnyKorn Chain.</p>
+      <div class="row"><label for="ref" class="sr">Receipt id</label><input id="ref" type="text" placeholder="g402-22fd3c6e1963d1e5" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Verify</button></div>
+      <div id="verifyOut" class="verify" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section class="block">
+    <div class="row spread"><h2>Daily checkpoints on Base</h2><span class="note mono" id="cpWallet"></span></div>
+    <p class="note">Each checkpoint is one zero-value transaction on Base whose data is <span class="mono">UNYKORN1</span> followed by the keccak-256 hash of the summary shown below it, then the UnyKorn Chain block number. To check one: hash the summary text exactly as shown and compare it with the transaction data on Base.</p>
+    <div class="list" id="checkpoints"><div class="empty">Checkpoints appear here after the daily run.</div></div>
+  </section>
+
+  <section class="block">
+    <h2>Latest batches</h2>
+    <div class="table-wrap"><table class="batches">
+      <thead><tr><th>Stream</th><th>Batch</th><th>Records</th><th>Block</th><th>Fingerprint</th><th>Written</th></tr></thead>
+      <tbody id="batches"><tr><td colspan="6" class="note">Loading…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <footer class="foot">
+    UnyKorn LLC, Wyoming. Fingerprints only: no message text, names, wallet addresses or amounts are published here.
+    Payments run on the <a href="https://genesis402.com">Genesis402</a> rail. Not financial, legal or tax advice.
+  </footer>
+</div>
+<script src="/app.js"></script>
+</body>
+</html>
