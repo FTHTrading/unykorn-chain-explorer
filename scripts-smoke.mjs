@@ -11,7 +11,9 @@ for (const host of ["https://chain.unykorn.ai", "https://proof.unykorn.org"]) {
   ok(`${host} brand mark`, /mark\.svg/.test(text));
 }
 const site = await get("https://chain.unykorn.ai/");
-ok("chain.unykorn.ai serves the investor page", /Payment rails for AI agents/.test(site.text));
+ok("chain.unykorn.ai serves the new homepage", /Check any crypto wallet, offer or message before you send money/.test(site.text));
+const dev = await get("https://chain.unykorn.ai/developers");
+ok("developers page served", dev.r.status === 200 && /Payment rails for AI agents/.test(dev.text), String(dev.r.status));
 ok("chain.unykorn.ai has not-an-offer statement", /not an offer to sell/.test(site.text));
 const api = JSON.parse((await get("https://chain.unykorn.ai/api/site")).text);
 ok("api/site rail live", api.rail && api.rail.rail_up === true, JSON.stringify(api.rail).slice(0, 120));
