@@ -201,7 +201,7 @@ async function live(env, ctx) {
 
 async function listings(ctx) {
   const cache = caches.default;
-  const key = new Request("https://chain.unykorn.ai/api/listings-cache-v4");
+  const key = new Request("https://chain.unykorn.ai/api/listings-cache-v5");
   const hit = await cache.match(key);
   if (hit) return hit;
   const data = await fetchListings();

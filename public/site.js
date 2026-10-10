@@ -93,6 +93,7 @@
       if (l.github) { const k = l.github.agent_kit || {}, p = l.github.plugins || {}; badge("ghV", k.listed && p.listed, "Public"); if (k.license) $("ghLic").textContent = k.license; }
       if (l.x402scan) badge("xsV", l.x402scan.listed);
       if (l.scan8004) badge("esV", l.scan8004.listed);
+      if (l.payapi) badge("paV", l.payapi.listed, "Listed · verified");
       if (l.bazaar) { $("bzOurs").textContent = num(l.bazaar.our_listed); $("bzAll").textContent = num(l.bazaar.total_resources); $("bzSellers").textContent = num(l.bazaar.total_sellers); $("bzWhen").textContent = l.bazaar.measured_at ? "Measured by our monitor " + when(l.bazaar.measured_at) + "." : ""; }
     } catch (e) {}
   }

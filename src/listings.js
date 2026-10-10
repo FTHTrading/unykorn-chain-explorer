@@ -4,6 +4,7 @@ export const LINKS = {
   mcpRegistry: "https://registry.modelcontextprotocol.io/v0/servers?search=io.github.FTHTrading/genesis402-mcp",
   smithery: "https://smithery.ai/servers/kevanbtc/genesis402-mcp",
   glama: "https://glama.ai/mcp/servers/FTHTrading/genesis402-agent-kit",
+  payapi: "https://payapi.market/api/genesis402-address-check",
   github: "https://github.com/FTHTrading/genesis402-agent-kit",
   plugins: "https://github.com/FTHTrading/genesis402-plugins",
   mcpEndpoint: "https://twin.unykorn.org/mcp",
@@ -34,7 +35,7 @@ export async function fetchListings(fetchFn = fetch) {
   const get = async (url, timeout = 8000) => {
     try { const r = await fetchFn(url, { signal: AbortSignal.timeout(timeout), headers: { "user-agent": "unykorn-site/1" } }); return r.ok ? await r.json() : null; } catch { return null; }
   };
-  const [latest, week, month, registry, status, smithery, kit, plugins, glamaUp, x402scanUp, scan8004Up] = await Promise.all([
+  const [latest, week, month, registry, status, smithery, kit, plugins, glamaUp, x402scanUp, scan8004Up, payapiUp] = await Promise.all([
     get("https://registry.npmjs.org/genesis402-mcp/latest"),
     get("https://api.npmjs.org/downloads/point/last-week/genesis402-mcp"),
     get("https://api.npmjs.org/downloads/point/last-month/genesis402-mcp"),
@@ -46,6 +47,7 @@ export async function fetchListings(fetchFn = fetch) {
     alive(fetchFn, LINKS.glama),
     alive(fetchFn, LINKS.x402scan),
     alive(fetchFn, LINKS.scan8004),
+    alive(fetchFn, LINKS.payapi),
   ]);
   const regVersions = ((registry && registry.servers) || []).map((s) => (s.server || s).version);
   const ms = status && status.market_standing;
@@ -58,6 +60,7 @@ export async function fetchListings(fetchFn = fetch) {
     github: { agent_kit: repo(kit), plugins: repo(plugins) },
     x402scan: { listed: x402scanUp },
     scan8004: { listed: scan8004Up },
+    payapi: { listed: payapiUp },
     bazaar: ms ? { our_listed: ms.our_listed ?? null, total_resources: ms.total_resources ?? null, total_sellers: ms.total_sellers ?? null, measured_at: ms.measured_at || null } : null,
     links: LINKS,
   };
