@@ -1,1 +1,1 @@
-{"name":"unykorn-chain-explorer","private":true,"type":"module","scripts":{"test":"node --test test/queries.test.mjs test/site.test.mjs"}}
+{"name":"unykorn-chain-explorer","private":true,"type":"module","scripts":{"test":"node --test test/queries.test.mjs test/site.test.mjs test/unyrpc.test.mjs"}}
