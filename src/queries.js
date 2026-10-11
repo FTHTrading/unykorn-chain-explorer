@@ -19,3 +19,12 @@ export function publicCheckpoint(c) {
 export function verifyAllowed(leafRow) {
   return !!leafRow && PUBLIC_VERIFY_STREAMS.includes(leafRow.stream);
 }
+
+// AnchorRegistry v1 (pre-review build), read-only history since unykorn-chain ADR-0006.
+export const LEGACY_REGISTRY = "0x81d1a818140b91B59542F822C9cD9b3eBD4dCF46";
+// The record contract shown publicly = the contract of the newest EVM batch (D1 `anchors.contract`).
+export function registryOf(row) {
+  const c = row && typeof row.contract === "string" && /^0x[0-9a-fA-F]{40}$/.test(row.contract) ? row.contract : null;
+  if (!c || c.toLowerCase() === LEGACY_REGISTRY.toLowerCase()) return { registry: LEGACY_REGISTRY, previous: [] };
+  return { registry: c, previous: [LEGACY_REGISTRY] };
+}

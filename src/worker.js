@@ -1,6 +1,6 @@
 // proof.unykorn.org — public, read-only view of UnyKorn Chain records. No logins, no writes, no personal data.
 import { chainHealthOf } from "./health.js";
-import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, chainOf, PUBLIC_VERIFY_STREAMS } from "./queries.js";
+import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, chainOf, PUBLIC_VERIFY_STREAMS, registryOf } from "./queries.js";
 import { fetchRail } from "./rail.js";
 import { screen, UNY_ORIGIN } from "./unyrpc.js";
 import { fetchListings } from "./listings.js";
@@ -22,16 +22,18 @@ async function kv(env, k) {
 }
 
 async function overview(env) {
-  const [hb, stats, batches, checkpoints] = await Promise.all([
+  const [hb, stats, batches, checkpoints, evmHead] = await Promise.all([
     kv(env, "chain_heartbeat"),
     // Records = distinct items (a few receipts were written twice during setup; count each once).
     env.DB.prepare("SELECT a.stream, a.batches, a.last_block, a.last_at, COALESCE(l.records, a.total) AS records FROM (SELECT stream, count(*) AS batches, sum(count) AS total, max(block) AS last_block, max(at) AS last_at FROM anchors GROUP BY stream) a LEFT JOIN (SELECT stream, count(DISTINCT ref_id) AS records FROM anchor_leaves WHERE ref_id <> 'undefined' GROUP BY stream) l ON l.stream = a.stream").all(),
     env.DB.prepare("SELECT stream, seq, root, prev_root, count, first_ref, last_ref, tx, block, at FROM anchors ORDER BY block DESC LIMIT 40").all(),
     env.DB.prepare("SELECT block, block_hash, digest, summary, base_tx, base_block, at FROM checkpoints ORDER BY block DESC LIMIT 30").all(),
+    env.DB.prepare("SELECT contract FROM anchors WHERE contract LIKE '0x%' ORDER BY block DESC LIMIT 1").first(),
   ]);
   const health = chainHealthOf(hb, Date.now());
+  const reg = registryOf(evmHead);
   return json({
-    chain: { name: "UnyKorn Chain", chain_id: 37332, consensus: "QBFT, 4 validators", registry: "0x81d1a818140b91B59542F822C9cD9b3eBD4dCF46", checkpoint_wallet: "0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" },
+    chain: { name: "UnyKorn Chain", chain_id: 37332, consensus: "QBFT, 4 validators", registry: reg.registry, previous_registries: reg.previous, checkpoint_wallet: "0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" },
     health: { ok: health.ok, reason: health.reason, height: health.height ?? null },
     streams: stats.results.map((s) => ({ stream: s.stream, label: STREAM_LABEL[s.stream] || s.stream, batches: s.batches, records: s.records, last_block: s.last_block, last_at: s.last_at })),
     batches: batches.results.map(publicBatch),
