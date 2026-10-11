@@ -1,6 +1,5 @@
 // UnyKorn Chain explorer data: parse Aura block digests and shape blocks for the public network page.
 export const SLOT_MS = 6000;
-export const VALIDATORS = 4;
 
 // Aura pre-runtime digest: 0x06 | "aura" (61757261) | compact len 8 (0x20) | slot u64 little-endian.
 export function auraSlot(logs) {
@@ -16,16 +15,24 @@ export function auraSlot(logs) {
   return null;
 }
 
-// One block row: number, hash, time from the Aura slot, producing validator (slot mod authority count), extrinsics.
-export function shapeBlock({ number, hash, header, extrinsics, finalized }) {
+// One block row: number, hash, time from the Aura slot, producing authority (slot mod live authority count, 1-based), extrinsics.
+export function shapeBlock({ number, hash, header, extrinsics, finalized, authorities }) {
   const slot = auraSlot(header && header.digest && header.digest.logs);
+  const n = Number(authorities) || 0;
   return {
     number, hash,
     time: slot != null ? new Date(Number(slot * BigInt(SLOT_MS))).toISOString() : null,
-    validator: slot != null ? Number(slot % BigInt(VALIDATORS)) + 1 : null,
+    validator: slot != null && n > 0 ? Number(slot % BigInt(n)) + 1 : null,
     extrinsics: Array.isArray(extrinsics) ? extrinsics.length : null,
     finalized: number <= finalized,
   };
+}
+
+// Blocks produced per authority index (0-based) in a list of shaped rows.
+export function producedByAuthority(rows) {
+  const out = {};
+  for (const r of rows || []) if (r.validator) out[r.validator - 1] = (out[r.validator - 1] || 0) + 1;
+  return out;
 }
 
 // Average seconds between the oldest and newest block in a list of shaped rows.

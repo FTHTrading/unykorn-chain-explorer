@@ -22,7 +22,7 @@
   <header class="nethero">
     <span class="eyebrow">UnyKorn Chain · Beta network</span>
     <h1>Network explorer</h1>
-    <p class="lede">UnyKorn Chain is our own blockchain, written in Rust on the Polkadot SDK. Blocks are produced every six seconds and finalized by GRANDPA. Every figure below is read directly from the network and refreshes on its own.</p>
+    <p class="lede">UnyKorn runs two chains: UnyKorn Chain Beta, written in Rust on the Polkadot SDK (blocks every six seconds, finalized by GRANDPA), and the EVM record chain (Besu QBFT, chain ID 37332). Their validators run in three regions across two providers (Oracle Cloud Ashburn, AWS Virginia, AWS Ireland), all operated by UnyKorn today. Every figure below is read from the networks and refreshes on its own; anything that cannot be read live says so.</p>
     <div class="row cta"><a class="btn" href="https://proof.unykorn.org">Verify a record on the chain</a><a class="btn ghost" href="/#verify">Verify a real payment</a><a class="btn ghost" href="#checkpoints">See the Base checkpoints</a></div>
   </header>
 
@@ -30,7 +30,8 @@
     <div class="nstat"><span class="eyebrow">Latest block</span><b class="mono" id="sBest">–</b><span class="src" id="sBestAge">&nbsp;</span></div>
     <div class="nstat"><span class="eyebrow">Finalized block</span><b class="mono" id="sFin">–</b><span class="src" id="sLag">&nbsp;</span></div>
     <div class="nstat"><span class="eyebrow">Block time</span><b class="mono" id="sTime">–</b><span class="src">average of the latest blocks</span></div>
-    <div class="nstat"><span class="eyebrow">Validators</span><b class="mono" id="sVal">–</b><span class="src">Aura block production + GRANDPA finality</span></div>
+    <div class="nstat"><span class="eyebrow">UNY validators</span><b class="mono" id="sVal">–</b><span class="src" id="sValSrc">Aura block production + GRANDPA finality</span></div>
+    <div class="nstat"><span class="eyebrow">EVM validators</span><b class="mono" id="sEvmVal">–</b><span class="src" id="sEvmValSrc">Besu QBFT, record chain 37332</span></div>
     <div class="nstat"><span class="eyebrow">Connected peers</span><b class="mono" id="sPeers">–</b><span class="src">as seen by the public RPC node</span></div>
     <div class="nstat"><span class="eyebrow">Runtime</span><b class="mono" id="sRt">–</b><span class="src" id="sTok">&nbsp;</span></div>
   </section>
@@ -63,14 +64,25 @@
   </div>
 
   <section class="block ncard" id="validators">
-    <div class="nhead"><h2>Validators</h2><span class="mini">blocks in the latest window</span></div>
+    <div class="nhead"><h2>UNY authorities</h2><span class="mini">blocks in the latest window</span></div>
     <div class="table-wrap">
       <table class="ntable">
-        <thead><tr><th>Validator</th><th>Role</th><th>Operator</th><th class="r">Blocks produced</th><th>Last block</th></tr></thead>
+        <thead><tr><th>Authority</th><th>Account</th><th>Node</th><th class="r">Blocks produced</th><th>Last block</th></tr></thead>
         <tbody id="valRows"></tbody>
       </table>
     </div>
-    <p class="note">All four validators are operated by UnyKorn today. The next milestone moves them onto separate machines and providers, then admits independent operators under an on-chain council.</p>
+    <p class="note">Aura authorities and their session accounts are read live from the chain. The account of each Oracle authority is its Aura key; the AWS Virginia authority registered a separate account and is matched by it. Oracle authorities are paired to Oracle nodes 1 to 4 in Aura order; which Oracle process holds which key is not visible from outside the host.</p>
+  </section>
+
+  <section class="block ncard" id="nodes">
+    <div class="nhead"><h2>Nodes</h2><span class="mini" id="nodesSrc">grouped by region</span></div>
+    <div class="table-wrap">
+      <table class="ntable">
+        <thead><tr><th>Node</th><th>Provider · region</th><th>EVM role</th><th>EVM address</th><th>UNY role</th><th>UNY account</th><th>Status</th></tr></thead>
+        <tbody id="nodeRows"><tr><td colspan="7" class="mini">Reading the networks…</td></tr></tbody>
+      </table>
+    </div>
+    <p class="note" id="nodesNote">Three regions: Oracle Cloud (Ashburn), AWS Virginia (us-east-1) and AWS Ireland (eu-west-1), all operated by UnyKorn today. Roles come from the live validator sets where the chain can be read from the edge; "documented" means the figure is from the operations runbook, not a live read. A node is marked proposing only when one of the latest blocks carries its signature; followers have no public telemetry and show as unknown. The next milestone admits independent operators under an on-chain council.</p>
   </section>
 
   <section class="block ncard" id="records">
@@ -89,6 +101,7 @@
     <p class="note">Our EVM record chain (chain ID 37332) carries the same batches, and once a day a fingerprint of its latest block is written to Base, a public network UnyKorn does not run. Rewriting history would break that public link.</p>
     <dl class="kvs nkvs inline">
       <dt>Record chain block</dt><dd class="mono" id="rHeight">–</dd>
+      <dt>Consensus</dt><dd id="rVal">–</dd>
       <dt>Anchor registry</dt><dd class="mono" id="rReg">–</dd>
     </dl>
     <div class="table-wrap">

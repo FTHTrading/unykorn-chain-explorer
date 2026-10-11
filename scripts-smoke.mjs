@@ -46,7 +46,11 @@ ok("listings: Bazaar standing live", lst.bazaar && lst.bazaar.our_listed > 0, JS
 const net = JSON.parse((await get("https://chain.unykorn.ai/api/network")).text);
 ok("network: UnyKorn Chain answering with 12 recent blocks", net.chain && net.chain.ok && net.chain.blocks.length === 12, JSON.stringify({ ok: net.chain && net.chain.ok }));
 ok("network: finality within 5 blocks of the head", net.chain && net.chain.lag <= 5, String(net.chain && net.chain.lag));
-ok("network: every recent block has a time and a validator", net.chain && net.chain.blocks.every((b) => b.time && b.validator >= 1 && b.validator <= 4), "");
+ok("network: every recent block has a time and an authority index within the live set", net.chain && net.chain.blocks.every((b) => b.time && b.validator >= 1 && b.validator <= net.chain.validators), "");
+ok("network: UNY validator count is read live (5 today)", net.validators && net.validators.uny.source === "live" && net.validators.uny.validators >= 5, JSON.stringify(net.validators && net.validators.uny));
+ok("network: nodes array covers both chains in 3 regions", Array.isArray(net.nodes) && net.nodes.length >= 8 && new Set(net.nodes.map((n) => n.region_key)).size >= 3 && net.nodes.filter((n) => n.uny_role === "validator").length === net.chain.validators, JSON.stringify(net.nodes && net.nodes.map((n) => [n.name, n.evm_role, n.uny_role, n.status])));
+ok("network: no node is green without a block of its own in the window", Array.isArray(net.nodes) && net.nodes.every((n) => n.status !== "proposing" || (n.evm_blocks > 0 || n.uny_blocks > 0)), "");
+ok("network: EVM validator figure is live or honestly unavailable", net.validators && (net.validators.evm.source === "live" ? net.validators.evm.validators >= 4 : net.validators.evm.validators === null), JSON.stringify(net.validators && net.validators.evm));
 ok("network: record batches and Base checkpoints listed", net.batches.length > 0 && net.checkpoints.length > 0, JSON.stringify([net.batches.length, net.checkpoints.length]));
 const netPage = await get("https://chain.unykorn.ai/network");
 ok("network page served", netPage.r.status === 200 && netPage.text.includes("Network explorer"), String(netPage.r.status));

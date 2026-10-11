@@ -13,17 +13,34 @@
   function linkCell(href, text, cls) { const td = el("td", cls); const a = el("a", "mono", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; td.append(a); return td; }
   function pill(id, ok, okText, badText) { const p = $(id); p.textContent = ok ? okText : badText; p.className = "pill " + (ok ? "st-OK" : "st-DOWN"); }
   function setTick(id, text) { const b = $(id); if (b.textContent !== text && b.textContent !== "–") { b.classList.add("tick"); setTimeout(() => b.classList.remove("tick"), 1200); } b.textContent = text; }
+  // Status word -> pill. Only a block of the node's own in the window earns the green.
+  function statusPill(s) {
+    const cls = s === "proposing" ? "fin" : s === "unknown" ? "unk" : "pend";
+    return el("span", "st " + cls, s === "proposing" ? "Proposing" : s === "unknown" ? "Unknown" : "In set · no block in window");
+  }
+  function rolePill(role, source) {
+    const span = el("span", "role " + role, role === "validator" ? "Validator" : role === "follower" ? "Follower" : "–");
+    if (source === "documented" && role !== "none") span.title = "From the operations runbook, not a live read";
+    if (source === "documented" && role !== "none") span.append(document.createTextNode(" ·doc"));
+    return span;
+  }
 
   let seenTop = null;
-  function renderChain(c) {
+  function renderChain(c, counts) {
     pill("netPill", c && c.ok, "Live · producing and finalizing", "Network not answering");
+    if (counts) {
+      const u = counts.uny, e = counts.evm;
+      $("sVal").textContent = u.validators != null ? num(u.validators) : num(u.documented);
+      $("sValSrc").textContent = u.validators != null ? "read live · Aura + GRANDPA" : "documented " + u.documented_as_of + " · live read unavailable";
+      $("sEvmVal").textContent = e.validators != null ? num(e.validators) : num(e.documented);
+      $("sEvmValSrc").textContent = e.validators != null ? "read live · Besu QBFT, chain 37332" : "documented " + e.documented_as_of + " · no public EVM RPC yet";
+    }
     if (!c || !c.ok) return;
     setTick("sBest", "#" + num(c.best));
     $("sBestAge").textContent = c.blocks && c.blocks[0] ? "produced " + ago(c.blocks[0].time) : "";
     setTick("sFin", "#" + num(c.finalized));
     $("sLag").textContent = c.lag === 0 ? "in step with the latest block" : c.lag + " block" + (c.lag === 1 ? "" : "s") + " behind the latest";
     $("sTime").textContent = c.avg_block_s != null ? c.avg_block_s + " s" : "–";
-    $("sVal").textContent = num(c.validators);
     $("sPeers").textContent = num(c.peers);
     $("sRt").textContent = c.runtime + " v" + c.spec_version;
     $("sTok").textContent = "native coin " + c.token + " · " + c.decimals + " decimals";
@@ -39,25 +56,55 @@
       tr.append(cell("#" + num(b.number), "mono"));
       const h = cell(short(b.hash), "mono"); h.title = b.hash; tr.append(h);
       tr.append(cell(ago(b.time)));
-      const v = el("td"); v.append(el("span", "vdot v" + b.validator)); v.append(document.createTextNode(b.validator ? "Validator " + b.validator : "–")); tr.append(v);
+      const v = el("td"); v.append(el("span", "vdot v" + b.validator)); v.append(document.createTextNode(b.validator ? "Authority " + b.validator : "–")); tr.append(v);
       tr.append(cell(num(b.extrinsics), "r mono"));
       const s = el("td"); s.append(el("span", "st " + (b.finalized ? "fin" : "pend"), b.finalized ? "Finalized" : "Pending")); tr.append(s);
       body.append(tr);
     }
     if (c.blocks && c.blocks[0]) seenTop = c.blocks[0].number;
     $("blocksAt").textContent = "updated " + new Date().toLocaleTimeString();
+  }
 
+  // UNY authorities table: one row per live Aura authority, joined to the node that holds its account.
+  function renderAuthorities(c, nodes) {
     const vb = $("valRows"); vb.replaceChildren();
-    for (let i = 1; i <= c.validators; i++) {
-      const mine = (c.blocks || []).filter((b) => b.validator === i);
+    if (!c || !c.ok || !Array.isArray(c.authorities)) { const tr = el("tr"); const td = cell("Authorities could not be read.", "mini"); td.colSpan = 5; tr.append(td); vb.append(tr); return; }
+    for (let i = 0; i < c.authorities.length; i++) {
+      const mine = (c.blocks || []).filter((b) => b.validator === i + 1);
+      const node = (nodes || []).find((n) => n.uny_index === i) || null;
       const tr = el("tr");
-      const n = el("td"); n.append(el("span", "vdot v" + i)); n.append(document.createTextNode("Validator " + i)); tr.append(n);
-      tr.append(cell("Block producer and finality voter"));
-      tr.append(cell("UnyKorn LLC"));
+      const n = el("td"); n.append(el("span", "vdot v" + (i + 1))); n.append(document.createTextNode("Authority " + (i + 1))); tr.append(n);
+      const acct = node && node.uny_account ? node.uny_account : c.authorities[i];
+      const a = cell(short(acct, 8, 6), "mono"); a.title = acct; tr.append(a);
+      tr.append(cell(node ? node.label + " · " + node.provider : "–"));
       tr.append(cell(num(mine.length), "r mono"));
       tr.append(cell(mine[0] ? "#" + num(mine[0].number) + " · " + ago(mine[0].time) : "–"));
       vb.append(tr);
     }
+  }
+
+  // Nodes table grouped by region. Everything here comes from /api/network's nodes array.
+  function renderNodes(nodes, regions, counts) {
+    const body = $("nodeRows"); body.replaceChildren();
+    const groups = (regions || []).concat([{ key: "unknown", label: "Unregistered" }]);
+    for (const g of groups) {
+      const rows = (nodes || []).filter((n) => n.region_key === g.key);
+      if (!rows.length) continue;
+      const head = el("tr", "region"); const td = cell(g.label + " · " + rows.length + " node" + (rows.length === 1 ? "" : "s")); td.colSpan = 7; head.append(td); body.append(head);
+      for (const n of rows) {
+        const tr = el("tr");
+        const name = cell(n.label || n.name); name.title = n.name; tr.append(name);
+        tr.append(cell(n.provider + " · " + n.region));
+        const er = el("td"); er.append(rolePill(n.evm_role, n.evm_source)); if (n.evm_blocks != null) er.append(document.createTextNode(" " + n.evm_blocks + " blk")); tr.append(er);
+        const ea = cell(n.evm_address ? short(n.evm_address, 8, 6) : "–", "mono"); ea.title = n.evm_address || ""; tr.append(ea);
+        const ur = el("td"); ur.append(rolePill(n.uny_role, n.uny_source)); if (n.uny_blocks != null) ur.append(document.createTextNode(" " + n.uny_blocks + " blk")); tr.append(ur);
+        const ua = cell(n.uny_account ? short(n.uny_account, 8, 6) : "–", "mono"); ua.title = n.uny_account || ""; tr.append(ua);
+        const st = el("td"); st.append(statusPill(n.status)); tr.append(st);
+        body.append(tr);
+      }
+    }
+    if (!body.children.length) { const tr = el("tr"); const td = cell("No node data.", "mini"); td.colSpan = 7; tr.append(td); body.append(tr); }
+    if (counts) $("nodesSrc").textContent = (nodes || []).length + " nodes · EVM set " + (counts.evm.source === "live" ? "live" : "documented") + " · UNY set " + (counts.uny.source === "live" ? "live" : "documented");
   }
 
   function renderBatches(rows) {
@@ -80,6 +127,7 @@
   function renderRecord(r, cps) {
     pill("recPill", r && r.ok, "Recording", r && r.reason ? r.reason : "Not reporting");
     $("rHeight").textContent = r && r.height != null ? "#" + num(r.height) + (r.reported_at ? " · reported " + ago(r.reported_at) : "") : "–";
+    $("rVal").textContent = r ? "QBFT · " + (r.validators != null ? r.validators + " validators (live, head #" + num(r.evm_head) + ")" : "validator set not readable from the edge yet") : "–";
     $("rReg").textContent = r && r.registry ? r.registry : "–";
     const body = $("cpRows"); body.replaceChildren();
     for (const c of cps || []) {
@@ -96,7 +144,9 @@
   async function load() {
     try {
       const d = await (await fetch("/api/network", { cache: "no-store" })).json();
-      renderChain(d.chain);
+      renderChain(d.chain, d.validators);
+      renderAuthorities(d.chain, d.nodes);
+      renderNodes(d.nodes, d.regions, d.validators);
       renderBatches(d.batches);
       renderRecord(d.record_chain, d.checkpoints);
     } catch (e) {

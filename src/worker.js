@@ -6,7 +6,9 @@ import { screen, UNY_ORIGIN } from "./unyrpc.js";
 import { fetchListings } from "./listings.js";
 import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
 import { shapeReceipts, shapeAnchors } from "./live.js";
-import { shapeBlock, avgBlockSeconds, VALIDATORS } from "./network.js";
+import { shapeBlock, avgBlockSeconds, producedByAuthority } from "./network.js";
+import { decodeKeyList, storageKey } from "./scale.js";
+import { buildNodes, validatorCounts, REGIONS, DOCUMENTED } from "./nodes.js";
 
 function json(data, status = 200, maxAge = 60) {
   return new Response(JSON.stringify(data), {
@@ -32,8 +34,9 @@ async function overview(env) {
   ]);
   const health = chainHealthOf(hb, Date.now());
   const reg = registryOf(evmHead);
+  const evm = await evmRead(env, 0);
   return json({
-    chain: { name: "UnyKorn Chain", chain_id: 37332, consensus: "QBFT, 4 validators", registry: reg.registry, previous_registries: reg.previous, checkpoint_wallet: "0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" },
+    chain: { name: "UnyKorn Chain", chain_id: 37332, consensus: "QBFT", validators: evm.ok ? evm.set.length : null, validators_source: evm.ok ? "live" : "unavailable", validators_documented: DOCUMENTED.evm_validators, validators_documented_as_of: DOCUMENTED.as_of, regions: REGIONS.length, registry: reg.registry, previous_registries: reg.previous, checkpoint_wallet: "0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" },
     health: { ok: health.ok, reason: health.reason, height: health.height ?? null },
     streams: stats.results.map((s) => ({ stream: s.stream, label: STREAM_LABEL[s.stream] || s.stream, batches: s.batches, records: s.records, last_block: s.last_block, last_at: s.last_at })),
     batches: batches.results.map(publicBatch),
@@ -139,36 +142,76 @@ async function unyBatch(calls) {
   return out;
 }
 
-// Network page (chain.unykorn.ai/network): latest blocks, finality, validators, record batches, Base checkpoints.
+// EVM record chain (Besu QBFT, chainId 37332) read: validator set and the proposers of the last `window` blocks.
+// Besu's RPC is reachable only on the private network today; EVM_RPC (wrangler var) names a gateway when one exists.
+// Without it, this returns { ok: false } and every EVM figure is reported as unavailable, never as a fixed number.
+async function evmBatch(url, calls) {
+  const body = calls.map((c, i) => ({ jsonrpc: "2.0", id: i, method: c[0], params: c[1] || [] }));
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error("EVM RPC answered " + r.status);
+  const j = await r.json();
+  const byId = new Map((Array.isArray(j) ? j : [j]).map((x) => [x.id, x]));
+  return body.map((c) => { const x = byId.get(c.id); if (!x || x.error) throw new Error((x && x.error && x.error.message) || "no answer"); return x.result; });
+}
+async function evmRead(env, window = 24) {
+  const url = env && env.EVM_RPC;
+  if (!url) return { ok: false, reason: "no public EVM RPC configured (EVM_RPC)" };
+  try {
+    const [chainId, headHex, set] = await evmBatch(url, [["eth_chainId"], ["eth_blockNumber"], ["qbft_getValidatorsByBlockNumber", ["latest"]]]);
+    if (parseInt(chainId, 16) !== 37332) throw new Error("unexpected chain id " + chainId);
+    const head = parseInt(headHex, 16);
+    const proposers = {};
+    if (window > 0) {
+      const nums = Array.from({ length: Math.min(window, head + 1) }, (_, i) => head - i);
+      const blocks = await evmBatch(url, nums.map((n) => ["eth_getBlockByNumber", ["0x" + n.toString(16), false]]));
+      for (const b of blocks) if (b && b.miner) { const m = b.miner.toLowerCase(); proposers[m] = (proposers[m] || 0) + 1; }
+    }
+    return { ok: true, head, set: set.map((a) => a.toLowerCase()), proposers, window };
+  } catch (e) { return { ok: false, reason: String(e.message || e).slice(0, 120) }; }
+}
+
+// Network page (chain.unykorn.ai/network): latest blocks, finality, validators and nodes of both chains, record batches, Base checkpoints.
 async function network(env, ctx) {
   const cache = caches.default;
-  const key = new Request("https://chain.unykorn.ai/api/network-cache-v1");
+  const key = new Request("https://chain.unykorn.ai/api/network-cache-v2");
   const hit = await cache.match(key);
   if (hit) return hit;
   const N = 12;
-  let chain = null;
+  let chain = null, uny = { ok: false };
+  const evmPromise = evmRead(env, 24);
   try {
-    const [head, finHash, health, version, props, genesis, name] = await unyBatch([["chain_getHeader"], ["chain_getFinalizedHead"], ["system_health"], ["state_getRuntimeVersion"], ["system_properties"], ["chain_getBlockHash", [0]], ["system_chain"]]);
+    const [head, finHash, health, version, props, genesis, name, auraHex, sessionHex] = await unyBatch([
+      ["chain_getHeader"], ["chain_getFinalizedHead"], ["system_health"], ["state_getRuntimeVersion"], ["system_properties"], ["chain_getBlockHash", [0]], ["system_chain"],
+      ["state_call", ["AuraApi_authorities", "0x"]], ["state_getStorage", [storageKey("Session", "Validators")]],
+    ]);
+    const aura = decodeKeyList(auraHex);
+    const session = sessionHex ? decodeKeyList(sessionHex) : [];
     const best = parseInt(head.number, 16);
     const [finHeader] = await unyBatch([["chain_getHeader", [finHash]]]);
     const finalized = parseInt(finHeader.number, 16);
     const nums = Array.from({ length: Math.min(N, best + 1) }, (_, i) => best - i);
     const hashes = await unyBatch(nums.map((n) => ["chain_getBlockHash", [n]]));
     const blocks = await unyBatch(hashes.map((h) => ["chain_getBlock", [h]]));
-    const rows = nums.map((n, i) => shapeBlock({ number: n, hash: hashes[i], header: blocks[i] && blocks[i].block.header, extrinsics: blocks[i] && blocks[i].block.extrinsics, finalized }));
-    chain = { ok: true, name, best, finalized, lag: best - finalized, peers: health.peers, syncing: health.isSyncing, runtime: version.specName, spec_version: version.specVersion, token: props.tokenSymbol, decimals: props.tokenDecimals, genesis, validators: VALIDATORS, avg_block_s: avgBlockSeconds(rows), blocks: rows };
+    const rows = nums.map((n, i) => shapeBlock({ number: n, hash: hashes[i], header: blocks[i] && blocks[i].block.header, extrinsics: blocks[i] && blocks[i].block.extrinsics, finalized, authorities: aura.length }));
+    uny = { ok: true, aura, session, produced: producedByAuthority(rows), window: rows.length };
+    chain = { ok: true, name, best, finalized, lag: best - finalized, peers: health.peers, syncing: health.isSyncing, runtime: version.specName, spec_version: version.specVersion, token: props.tokenSymbol, decimals: props.tokenDecimals, genesis, validators: aura.length, validators_source: "live", authorities: aura, avg_block_s: avgBlockSeconds(rows), blocks: rows };
   } catch (e) { chain = { ok: false }; }
-  const [batches, record, checkpoints, hb] = await Promise.all([
+  const [batches, record, checkpoints, hb, evm] = await Promise.all([
     env.DB.prepare("SELECT stream, seq, count, block, tx, at FROM anchors WHERE stream LIKE 'uny:%' ORDER BY at DESC LIMIT 8").all(),
     env.DB.prepare("SELECT stream, seq, count, block, tx, at, contract FROM anchors WHERE stream NOT LIKE 'uny:%' ORDER BY at DESC LIMIT 6").all(),
     env.DB.prepare("SELECT block, base_tx, base_block, at FROM checkpoints ORDER BY block DESC LIMIT 5").all(),
     kv(env, "chain_heartbeat"),
+    evmPromise,
   ]);
   const health = chainHealthOf(hb, Date.now());
+  const counts = validatorCounts({ evm, uny });
   const res = json({
     chain,
+    validators: counts,
+    nodes: buildNodes({ evm, uny }),
+    regions: REGIONS,
     batches: batches.results,
-    record_chain: { ok: health.ok, reason: health.reason, height: health.height ?? null, reported_at: hb && hb.value ? hb.value.at : null, chain_id: 37332, registry: (record.results[0] || {}).contract || null, batches: record.results },
+    record_chain: { ok: health.ok, reason: health.reason, height: health.height ?? null, reported_at: hb && hb.value ? hb.value.at : null, chain_id: 37332, consensus: "QBFT", validators: counts.evm.validators, validators_source: counts.evm.source, validator_set: evm.ok ? evm.set : null, evm_head: evm.ok ? evm.head : null, evm_window: evm.ok ? evm.window : null, evm_reason: evm.ok ? null : evm.reason, registry: (record.results[0] || {}).contract || null, batches: record.results },
     checkpoints: checkpoints.results,
     generated_at: new Date().toISOString(),
   }, 200, 4);

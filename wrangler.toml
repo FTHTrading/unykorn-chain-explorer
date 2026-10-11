@@ -21,3 +21,10 @@ database_id = "c523a3e5-64dd-4843-a551-fa59815d9dc9"
 
 [observability]
 enabled = true
+
+# EVM record chain read (validator set + recent proposers for /api/network and /api/overview).
+# Besu's RPC lives on the private network only; no public EVM gateway exists yet (rpc.unykorn.org root is Apostle 7332,
+# /uny-beta is the UNY chain). Set EVM_RPC to a read-only gateway for chain 37332 when one is published; until then the
+# EVM validator figure is reported as unavailable, never as a fixed number.
+# [vars]
+# EVM_RPC = "https://rpc.unykorn.org/evm"
