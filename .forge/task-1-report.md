@@ -44,6 +44,27 @@ was changed.
 - SP-4 (fail closed): `evmGateway` returns 503 when `EVM_RPC` or either limiter binding is missing (test
   asserts the 503 path exists in source; the binding itself is exercised only on deploy).
 
+## Review (FORGE Phase 4, second context, 2026-10-19)
+
+Adversarial review of f29ab9c by a separate agent that ran 48 probe bodies against the screen, drove
+`worker.fetch` with a fake origin, and cross-checked every element id. Verdict: merge-with-fixes, no Critical.
+Fixed in the follow-up commit (suite 57/57):
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 Important | Origin host leaked on Access redirect (302 login page) or tunnel-down (530 Error 1033) because the gateway relayed status and body verbatim | `redirect: "manual"`; relay only 2xx JSON; otherwise a fixed `-32000 "origin is not answering"`; test asserts no `evm-origin`, `cloudflareaccess` or `1033` in any 502 body |
+| 2 Important | `/api/overview` called the EVM origin uncached and outside the limiter | cached 5 s at the edge like `/api/network`; load note updated |
+| 3 Important | No body cap before `JSON.parse` or forwarding (8 MiB body passed) | 16 KiB cap on declared and actual length, 413 |
+| 4 Important | Gateway failure paths asserted by grep, not run | `evmGateway` exported; tests exercise 503/503/403/429/429/413/400/502 and the route order through `worker.fetch` |
+| 5 Important | Two sentences outside the ADR (FTH console "from day one"; "writes are limited to UnyKorn's recording accounts") | reworded to labelled PLANNED and to "the gateways on this page accept no write method"; ADR extended |
+| 6 Minor | second filter object in `eth_getLogs` passed | exactly one filter object |
+| 7 Minor | per-call cap only; 20-call batch covered 200k blocks | per-request cap of 20,000 blocks; SP-2 wording softened in the receipt |
+| 9 Minor | raw `e.message` exposed as `evm_reason` | fixed strings |
+| 11, 12 Minor | hard-coded regions and slot time without a label; present tense for an unserved gateway; unsourced council sentence | labelled "documented 2026-10-19", "(chain spec)", future tense, spec 101 pointed at the live runtime figure |
+| 13 Minor | one render throw blanked the page | each section renders in its own try |
+| 14 Minor | Oracle slots matched by index only | matched by account first, index as the fallback |
+| 8, 10 Minor | limiter runs after the screen (refused calls do not count); outer catch shape | accepted and documented (8); outer catch now returns a JSON-RPC envelope (10) |
+
 ## Known limitations
 
 - The per-client limiter keys on `cf-connecting-ip`; clients behind one NAT share a bucket.
