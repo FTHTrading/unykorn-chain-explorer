@@ -22,7 +22,7 @@
   <header class="nethero">
     <span class="eyebrow">UnyKorn Chain · the proof rail</span>
     <h1>Records, anchored and checkpointed</h1>
-    <p class="lede">Every receipt, approval and document that passes through a UnyKorn desk is fingerprinted, batched every 15 minutes as a Merkle root onto the UnyKorn record chain, and once a day the record chain's latest block is checkpointed to Base, a public network UnyKorn does not run. Verify without trusting us: a record, its batch and the Base transaction can be checked by anyone, from here or from your own node. Every figure on this page is read live from the networks; anything that cannot be read live says so.</p>
+    <p class="lede">Every receipt, approval and document that passes through a UnyKorn desk is fingerprinted, batched every 15 minutes as a Merkle root onto the UnyKorn record chain, and once a day the record chain's latest block is checkpointed to Base, a public network UnyKorn does not run. Verify without trusting us: a record, its batch and the Base transaction can be checked by anyone, from here or from your own node. Figures on this page are read live from the networks; a figure that is not a live read is labelled "documented" with the date it was checked.</p>
     <div class="row cta"><a class="btn" href="#verify">Verify a record</a><a class="btn ghost" id="cpLatestLink" href="https://basescan.org/address/0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" target="_blank" rel="noopener">Latest Base checkpoint ↗</a><a class="btn ghost" href="#rpc">Read the chain yourself</a></div>
   </header>
 
@@ -47,7 +47,7 @@
 
   <section class="block ncard" id="records">
     <div class="nhead"><h2>Record batches</h2><span class="mini" id="batchesSrc">both chains · newest first</span></div>
-    <p class="note">Each batch is a Merkle root over receipts, agent identity cards and internal desk records. Only fingerprints are written, never message text, names, wallet addresses or amounts. The same batches go to the record chain (checkpointed to Base) and to UnyKorn Chain (finalized by GRANDPA). Record volume is small today: the desks that write here are early, and the FTH program console, reserve ledger and attestation page write to this chain from day one.</p>
+    <p class="note">Each batch is a Merkle root over receipts, agent identity cards and internal desk records. Only fingerprints are written, never message text, names, wallet addresses or amounts. The same batches go to the record chain (checkpointed to Base) and to UnyKorn Chain (finalized by GRANDPA). Record volume is small today: the desks that write here are early. The FTH program's console, reserve ledger and attestation page are planned to write to this chain from their first day (planned, not yet built).</p>
     <div class="table-wrap">
       <table class="ntable">
         <thead><tr><th>Chain</th><th>Stream</th><th class="r">Batch</th><th class="r">Records</th><th class="r">Block</th><th>Transaction</th><th>Written</th></tr></thead>
@@ -80,11 +80,11 @@
 
   <section class="block ncard" id="validators">
     <div class="nhead"><h2>Who runs it</h2><span class="mini" id="valSrc">read live</span></div>
-    <p class="note"><b>All validators of both chains are run by UnyKorn LLC today</b>, in three regions across two cloud providers (Oracle Cloud Ashburn, AWS Virginia, AWS Ireland). That is why the daily Base checkpoint exists: it is the part of the record UnyKorn cannot change on its own. An independent operator is the next milestone, admitted under the on-chain council that UnyKorn Chain spec 101 already carries.</p>
+    <p class="note"><b>All validators of both chains are run by UnyKorn LLC today</b>, in three regions across two cloud providers (Oracle Cloud Ashburn, AWS Virginia, AWS Ireland). That is why the daily Base checkpoint exists: it is the part of the record UnyKorn cannot change on its own. An independent operator is the next milestone; UnyKorn Chain runtime spec 101 (shown live under Block statistics) carries the council and validator-set pallets that admit one.</p>
     <div class="nstats" style="margin:12px 0 14px">
       <div class="nstat"><span class="eyebrow">UNY authorities</span><b class="mono" id="sVal">–</b><span class="src" id="sValSrc">Aura block production + GRANDPA finality</span></div>
       <div class="nstat"><span class="eyebrow">EVM validators</span><b class="mono" id="sEvmVal">–</b><span class="src" id="sEvmValSrc">Besu QBFT, record chain 37332</span></div>
-      <div class="nstat"><span class="eyebrow">Regions</span><b class="mono">3</b><span class="src">2 providers · 1 operator</span></div>
+      <div class="nstat"><span class="eyebrow">Regions</span><b class="mono">3</b><span class="src">2 providers · 1 operator · documented 2026-10-19</span></div>
     </div>
     <div class="table-wrap">
       <table class="ntable">
@@ -128,7 +128,7 @@
         <dl class="kvs nkvs">
           <dt>Network</dt><dd id="dName">–</dd>
           <dt>Framework</dt><dd>Polkadot SDK (Rust)</dd>
-          <dt>Block production</dt><dd>Aura, 6-second slots</dd>
+          <dt>Block production</dt><dd>Aura, 6-second slots (chain spec; the measured block time is above)</dd>
           <dt>Finality</dt><dd>GRANDPA (deterministic)</dd>
           <dt>Native coin</dt><dd id="dTok">–</dd>
           <dt>Genesis</dt><dd class="mono" id="dGen">–</dd>
@@ -144,7 +144,7 @@
       <dt>UnyKorn Chain, read gateway</dt><dd class="mono">chain.unykorn.ai/api/uny <span class="st fin">live</span></dd>
       <dt>Record chain 37332, read gateway</dt><dd class="mono">chain.unykorn.ai/api/evm <span class="st pend" id="evmRpcPill">documented</span></dd>
     </dl>
-    <p class="note">The gateways answer read-only JSON-RPC: blocks, transactions, state and the validator set. On the record chain gateway, <span class="mono">eth_getLogs</span> is limited to the anchor registry contracts over a bounded block range, and there is a rate limit of 60 calls a minute per client. Writes are limited to UnyKorn's recording accounts and never pass through a gateway. The record chain gateway is documented here before it is served; it reads from a non-validating follower node, and until it is switched on the EVM figures above say "unavailable" rather than a number. Hashing rules for leaves and roots are the same on both chains (SHA-256, pairwise, odd node duplicated).</p>
+    <p class="note">The gateways answer read-only JSON-RPC: blocks, transactions, state and the validator set. On the record chain gateway, <span class="mono">eth_getLogs</span> is limited to the anchor registry contracts over a bounded block range, and there is a rate limit of 60 calls a minute per client. The gateways on this page accept no write method. The record chain gateway is documented here before it is served; when switched on it will read from a non-validating follower node, and until then the EVM figures above say "documented" or "unavailable" rather than a live number. Hashing rules for leaves and roots are the same on both chains (SHA-256, pairwise, odd node duplicated).</p>
   </section>
 
   <footer class="foot">

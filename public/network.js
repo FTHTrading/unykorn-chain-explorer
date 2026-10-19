@@ -30,7 +30,7 @@
 
   // Record layer first: totals, latest batch, latest Base checkpoint.
   function renderRecords(r, cps, rc) {
-    if (r) {
+    if (r && r.record_chain && r.uny) {
       setTick("rRecords", num(r.record_chain.records));
       $("rRecordsSrc").textContent = "on the record chain, counted once each · " + num(r.uny.records) + " on UnyKorn Chain";
       setTick("rBatches", num(r.batches_total));
@@ -202,12 +202,16 @@
   async function load() {
     try {
       const d = await (await fetch("/api/network", { cache: "no-store" })).json();
-      renderRecords(d.records, d.checkpoints, d.record_chain);
-      renderChain(d.chain, d.validators);
-      renderAuthorities(d.chain, d.nodes);
-      renderNodes(d.nodes, d.regions, d.validators);
-      renderBatches(d.batches, d.record_chain && d.record_chain.batches);
-      renderCheckpoints(d.record_chain, d.checkpoints);
+      // Each section renders on its own, so one missing field never blanks the rest of the page.
+      const steps = [
+        () => renderRecords(d.records, d.checkpoints, d.record_chain),
+        () => renderChain(d.chain, d.validators),
+        () => renderAuthorities(d.chain, d.nodes),
+        () => renderNodes(d.nodes, d.regions, d.validators),
+        () => renderBatches(d.batches, d.record_chain && d.record_chain.batches),
+        () => renderCheckpoints(d.record_chain, d.checkpoints),
+      ];
+      for (const s of steps) { try { s(); } catch (e) { /* section stays at its last good state */ } }
     } catch (e) {
       pill("netPill", false, "", "Reconnecting…");
     }

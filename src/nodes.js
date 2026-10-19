@@ -14,6 +14,8 @@ export const UNY_EUW1_ACCOUNT = "5CPACxA1t6RqzEMSFAyB78shEzNjjdgJBsMZ52XNdU8Tjy2
 export const UNY_USE1B_ACCOUNT = "5FNvwj7T9mkdxsbSbi8eSBi6M6XHbeW8wBbedYaJZAdomkpy";
 export const UNY_EUW1B_ACCOUNT = "5HduHasbdwpTNPbUcQDUQpNTsCa1LBToNvzRQnB4zywXqybu";
 export const UNY_AWS_ACCOUNTS = [UNY_USE1_ACCOUNT, UNY_EUW1_ACCOUNT, UNY_USE1B_ACCOUNT, UNY_EUW1B_ACCOUNT];
+// Oracle validator accounts (= their Aura keys, ss58 prefix 42). Matched by account first; uny_index is only the fallback.
+export const UNY_ORACLE_ACCOUNTS = ["5CFMQNbP1aF28LigV3PzDvotkJDopakcJhu5PKecrtQzeuMb", "5FZ4A7zrSiGwKd34SXxtVRhhdX45LbhkiP3DuoDLba6d2AnE", "5Dk9p1SUM7GxMJvw4FMyRYsydvvfC7ZbVcaznWsGpnn2ZtcS", "5GKrCvyguLRG8kEDcz6LCKX5qEWKa9fToFW73BvYqJoLUJXQ"];
 // What was verified the last time someone looked. Used only when a live read is not available, and labelled "documented" then.
 export const DOCUMENTED = { evm_validators: 6, uny_validators: 8, regions: 3, as_of: "2026-10-19", source: "chain-network-diligence/01-uny-authority-key-host-table.md (unykorn-chain/docs/ops/aws-node-b.md for the EVM set)" };
 
@@ -68,8 +70,10 @@ export function buildNodes({ evm, uny }) {
     // UNY side
     let idx = -1;
     if (unyLive) {
-      if (n.uny_account) idx = accounts.indexOf(n.uny_account);
-      else if (n.uny_index != null && n.uny_index < accounts.length && !UNY_AWS_ACCOUNTS.includes(accounts[n.uny_index])) idx = n.uny_index;
+      const known = n.uny_account || (n.uny_index != null ? UNY_ORACLE_ACCOUNTS[n.uny_index] : null);
+      if (known) idx = accounts.indexOf(known);
+      // Fallback for an Oracle slot whose account changed (a key rotation): by index, unless that index holds a known AWS account.
+      if (idx < 0 && !n.uny_account && n.uny_index != null && n.uny_index < accounts.length && !UNY_AWS_ACCOUNTS.includes(accounts[n.uny_index])) idx = n.uny_index;
       row.uny_role = idx >= 0 ? "validator" : "follower";
       row.uny_index = idx >= 0 ? idx : null;
       row.uny_source = "live";

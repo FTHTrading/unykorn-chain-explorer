@@ -26,6 +26,11 @@ for those points.
 - "once a day the record chain's latest block is checkpointed to Base, a public network UnyKorn does not run"
 - "Block statistics are not the claim; the anchored records and the daily public checkpoint are."
 - "Record volume is small today" (retire this sentence when the FTH program is writing daily; successor ADR)
+- "The FTH program's console, reserve ledger and attestation page are planned to write to this chain from
+  their first day (planned, not yet built)" — state label PLANNED/ABSENT per HEARTH Rule 6; retire when built
+- "The gateways on this page accept no write method" (what this Worker can verify; never "writes are limited
+  to…" about the chain itself, which this page does not establish)
+- "documented <date>" on any fixed figure (regions, providers, operator count) that is not a live read
 - "documented" for any figure that is not a live read, with the date it was verified
 - "UnyKorn LLC, Wyoming" in the footer; the not-an-offer sentence unchanged
 

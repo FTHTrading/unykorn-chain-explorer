@@ -78,13 +78,81 @@ test("the network page documents the EVM RPC URL as documented, not live", () =>
   assert.match(html, /documented/i);
 });
 
-test("wrangler keeps the EVM origin out of source and declares the limiter binding", () => {
+test("wrangler keeps the EVM origin out of source and declares both limiter bindings", () => {
   const toml = readFileSync(join(ROOT, "wrangler.toml"), "utf8");
-  assert.doesNotMatch(toml, /^\s*EVM_RPC\s*=\s*"https?:/m, "origin is a deploy-time secret or var, not committed live");
-  assert.match(toml, /type\s*=\s*"ratelimit"/);
-  assert.match(toml, /name\s*=\s*"EVM_RL"/);
-  const src = readFileSync(join(ROOT, "src", "worker.js"), "utf8");
-  assert.match(src, /\/api\/evm/);
-  assert.match(src, /EVM_RL/);
-  assert.match(src, /503/, "fails closed without a limiter");
+  assert.doesNotMatch(toml, /^\s*EVM_RPC\s*=\s*"https?:/m, "origin is a deploy-time secret, not committed");
+  assert.match(toml, /name\s*=\s*"EVM_RL"[\s\S]*type\s*=\s*"ratelimit"/);
+  assert.match(toml, /name\s*=\s*"EVM_RL_ALL"/);
+});
+
+test("one eth_getLogs with two filter objects, and batches whose ranges add up past the per-request cap, are refused", () => {
+  assert.equal(screenEvm(call("eth_getLogs", [{ address: V2, fromBlock: "0x1", toBlock: "0x2" }, { address: "0x0000000000000000000000000000000000000001", fromBlock: "0x1", toBlock: "0x2" }])).ok, false);
+  const span = (n) => call("eth_getLogs", [{ address: V2, fromBlock: "0x0", toBlock: "0x" + (n - 1).toString(16) }]);
+  assert.equal(screenEvm([span(10000), span(10000)]).ok, true, "20,000 blocks in one request is the cap");
+  const r = screenEvm([span(10000), span(10000), span(2)]);
+  assert.equal(r.ok, false); assert.match(r.error, /one request/);
+});
+
+// The failure paths of the gateway, exercised through worker.fetch with a fake origin (FORGE Phase 4: run it, don't read it).
+import worker, { evmGateway } from "../src/worker.js";
+const ORIGIN = "https://evm-origin.test/";
+const limiter = (success) => ({ limit: async () => ({ success }) });
+const env = (over = {}) => ({ EVM_RPC: ORIGIN, EVM_RL: limiter(true), EVM_RL_ALL: limiter(true), EVM_ACCESS_ID: "id", EVM_ACCESS_SECRET: "secret", ...over });
+const post = (body, headers = {}) => new Request("https://chain.unykorn.ai/api/evm", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.9", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
+const ctx = { waitUntil() {} };
+function withOrigin(responder, fn) {
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => responder(String(url), init);
+  return fn().finally(() => { globalThis.fetch = real; });
+}
+
+test("gateway fails closed: 503 without an origin, 503 without a limiter", async () => {
+  assert.equal((await evmGateway(post(call("eth_blockNumber")), env({ EVM_RPC: undefined }))).status, 503);
+  assert.equal((await evmGateway(post(call("eth_blockNumber")), env({ EVM_RL: undefined }))).status, 503);
+  assert.equal((await evmGateway(post(call("eth_blockNumber")), env({ EVM_RL_ALL: undefined }))).status, 503);
+});
+
+test("gateway: 403 on a write, 429 when either limiter says no, 413 on a large body, 400 on bad JSON; the origin is never called", async () => {
+  let calls = 0;
+  await withOrigin(async () => { calls++; return new Response("{}", { headers: { "content-type": "application/json" } }); }, async () => {
+    assert.equal((await evmGateway(post(call("eth_sendRawTransaction", ["0x00"])), env())).status, 403);
+    assert.equal((await evmGateway(post(call("eth_blockNumber")), env({ EVM_RL: limiter(false) }))).status, 429);
+    assert.equal((await evmGateway(post(call("eth_blockNumber")), env({ EVM_RL_ALL: limiter(false) }))).status, 429);
+    assert.equal((await evmGateway(post(call("eth_getBlockByNumber", ["0x1", "x".repeat(20000)])), env())).status, 413);
+    assert.equal((await evmGateway(post("{", {}), env())).status, 400);
+    assert.equal((await evmGateway(post(call("eth_blockNumber"), { "content-length": "99999999" }), env())).status, 413);
+  });
+  assert.equal(calls, 0);
+});
+
+test("gateway relays only a 2xx JSON answer; redirects, 5xx and HTML never reach the client and never name the origin", async () => {
+  const body = call("eth_blockNumber");
+  const seen = [];
+  const run = (responder) => withOrigin(async (url, init) => { seen.push({ url, init }); return responder(); }, () => evmGateway(post(body), env()));
+  let r = await run(() => new Response('{"jsonrpc":"2.0","id":1,"result":"0x10"}', { headers: { "content-type": "application/json" } }));
+  assert.equal(r.status, 200); assert.equal((await r.json()).result, "0x10");
+  assert.equal(seen[0].url, ORIGIN); assert.equal(seen[0].init.redirect, "manual");
+  assert.equal(seen[0].init.headers["cf-access-client-id"], "id"); assert.equal(seen[0].init.headers["cf-access-client-secret"], "secret");
+  for (const bad of [
+    () => new Response("<html>Sign in to evm-origin.test</html>", { status: 302, headers: { location: "https://team.cloudflareaccess.com/", "content-type": "text/html" } }),
+    () => new Response("Error 1033 Host: evm-origin.test", { status: 530, headers: { "content-type": "text/html" } }),
+    () => new Response("<html>login</html>", { status: 200, headers: { "content-type": "text/html" } }),
+    () => { throw new Error("connect ECONNREFUSED evm-origin.test"); },
+  ]) {
+    r = await run(bad);
+    assert.equal(r.status, 502);
+    const t = await r.text();
+    assert.doesNotMatch(t, /evm-origin/); assert.doesNotMatch(t, /cloudflareaccess/); assert.doesNotMatch(t, /1033/);
+    assert.equal(JSON.parse(t).error.code, -32000);
+  }
+});
+
+test("route order: only POST /api/evm reaches the gateway; GET is not found, PUT is read only, OPTIONS is a CORS preflight", async () => {
+  await withOrigin(async () => { throw new Error("origin must not be called"); }, async () => {
+    const at = (method) => worker.fetch(new Request("https://chain.unykorn.ai/api/evm", { method }), env(), ctx);
+    assert.equal((await at("GET")).status, 404);
+    assert.equal((await at("PUT")).status, 405);
+    assert.equal((await at("OPTIONS")).status, 204);
+    assert.equal((await worker.fetch(post(call("eth_sendRawTransaction", ["0x"])), env(), ctx)).status, 403);
+  });
 });

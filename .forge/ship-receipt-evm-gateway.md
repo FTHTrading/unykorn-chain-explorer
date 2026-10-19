@@ -61,7 +61,10 @@ Then 61 quick `eth_blockNumber` calls from one address: the 61st answers `429`. 
 
 ## Load note
 
-The page polls `/api/network` every 6 s per open tab, cached 4 s at the edge; each uncached refresh costs the
-origin 3 + 24 calls (`evmRead` window). With the 600/min global limit on the public gateway and the cache on
-the page path, the follower sees under 500 calls a minute in the worst case. If that is ever a problem, raise
-the `/api/network` cache to 10 s before touching the origin.
+Three paths reach the origin: the public gateway (60/min per client, 600/min for everyone), `/api/network`
+(cached 4 s at the edge; an uncached refresh costs 3 + 24 calls) and `/api/overview` (cached 5 s since review
+finding 2; an uncached refresh costs 3 calls). Worst case is therefore about 600 + 405 + 36 calls a minute to
+the follower. `eth_getLogs` is capped at 10,000 blocks per call and 20,000 per request, so a full read of the
+registry's history (about 411,000 blocks on 2026-10-19) takes at least 21 requests; the cap bounds load per
+request, it does not make the registry private (it is public by design). Request bodies over 16 KiB are
+refused before parsing. If load is ever a problem, raise the two page caches to 10 s before touching the origin.

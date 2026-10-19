@@ -3,7 +3,7 @@ import { chainHealthOf } from "./health.js";
 import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, chainOf, PUBLIC_VERIFY_STREAMS, registryOf } from "./queries.js";
 import { fetchRail } from "./rail.js";
 import { screen, UNY_ORIGIN } from "./unyrpc.js";
-import { screenEvm, clientKey, originHeaders, EVM_CHAIN_ID } from "./evmrpc.js";
+import { screenEvm, clientKey, originHeaders, relayable, EVM_CHAIN_ID, MAX_BODY_BYTES } from "./evmrpc.js";
 import { fetchListings } from "./listings.js";
 import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
 import { shapeReceipts, shapeAnchors } from "./live.js";
@@ -24,7 +24,17 @@ async function kv(env, k) {
   try { return { value: JSON.parse(row.v), at: row.at }; } catch { return null; }
 }
 
-async function overview(env) {
+// Cached 5 s at the edge: without the cache every anonymous GET would cost the EVM origin three calls outside the rate limit.
+async function overview(env, ctx) {
+  const cache = caches.default;
+  const key = new Request("https://chain.unykorn.ai/api/overview-cache-v1");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const res = await overviewUncached(env);
+  if (ctx) ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+async function overviewUncached(env) {
   const [hb, stats, batches, checkpoints, evmHead] = await Promise.all([
     kv(env, "chain_heartbeat"),
     // Records = distinct items (a few receipts were written twice during setup; count each once).
@@ -42,7 +52,7 @@ async function overview(env) {
     streams: stats.results.map((s) => ({ stream: s.stream, label: STREAM_LABEL[s.stream] || s.stream, batches: s.batches, records: s.records, last_block: s.last_block, last_at: s.last_at })),
     batches: batches.results.map(publicBatch),
     checkpoints: checkpoints.results.map(publicCheckpoint),
-  });
+  }, 200, 5);
 }
 
 async function sha256Pair(a, b) {
@@ -146,17 +156,24 @@ async function unyBatch(calls) {
 // Public read-only JSON-RPC gateway to the EVM record chain (chain 37332). Allowlisted methods only (src/evmrpc.js), two rate
 // limits (per client and for everyone together), and the origin is a Worker secret (EVM_RPC) that may sit behind Cloudflare
 // Access (EVM_ACCESS_ID / EVM_ACCESS_SECRET). Fails closed: no origin or no limiter means 503, never an open proxy.
-async function evmGateway(request, env) {
-  if (!env.EVM_RPC) return json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "the EVM record chain gateway is documented but not yet served" } }, 503, 0);
-  if (!env.EVM_RL || !env.EVM_RL_ALL) return json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "gateway rate limiter not configured" } }, 503, 0);
+const rpcError = (code, message, status) => json({ jsonrpc: "2.0", id: null, error: { code, message } }, status, 0);
+export async function evmGateway(request, env) {
+  if (!env || !env.EVM_RPC) return rpcError(-32000, "the EVM record chain gateway is documented but not yet served", 503);
+  if (!env.EVM_RL || !env.EVM_RL_ALL) return rpcError(-32000, "gateway rate limiter not configured", 503);
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (declared > MAX_BODY_BYTES) return rpcError(-32600, `request body larger than ${MAX_BODY_BYTES} bytes`, 413);
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) return rpcError(-32600, `request body larger than ${MAX_BODY_BYTES} bytes`, 413);
   let body;
-  try { body = JSON.parse(await request.text()); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }, 400, 0); }
+  try { body = JSON.parse(text); } catch { return rpcError(-32700, "parse error", 400); }
   const ok = screenEvm(body);
-  if (!ok.ok) return json({ jsonrpc: "2.0", id: null, error: { code: -32601, message: ok.error } }, 403, 0);
+  if (!ok.ok) return rpcError(-32601, ok.error, 403);
   const [mine, all] = await Promise.all([env.EVM_RL.limit({ key: clientKey(request) }), env.EVM_RL_ALL.limit({ key: "all" })]);
-  if (!mine.success || !all.success) return json({ jsonrpc: "2.0", id: null, error: { code: -32005, message: "rate limit: try again in a minute" } }, 429, 0);
-  const r = await fetch(env.EVM_RPC, { method: "POST", headers: originHeaders(env), body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
-  return new Response(await r.text(), { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" } });
+  if (!mine.success || !all.success) return rpcError(-32005, "rate limit: try again in a minute", 429);
+  let r;
+  try { r = await fetch(env.EVM_RPC, { method: "POST", headers: originHeaders(env), body: JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(10000) }); } catch { r = null; }
+  if (!relayable(r)) return rpcError(-32000, "the record chain origin is not answering", 502);
+  return new Response(await r.text(), { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" } });
 }
 
 // EVM record chain (Besu QBFT, chainId 37332) read: validator set and the proposers of the last `window` blocks.
@@ -164,8 +181,8 @@ async function evmGateway(request, env) {
 // Without it, this returns { ok: false } and every EVM figure is reported as unavailable, never as a fixed number.
 async function evmBatch(env, calls) {
   const body = calls.map((c, i) => ({ jsonrpc: "2.0", id: i, method: c[0], params: c[1] || [] }));
-  const r = await fetch(env.EVM_RPC, { method: "POST", headers: originHeaders(env), body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error("EVM RPC answered " + r.status);
+  const r = await fetch(env.EVM_RPC, { method: "POST", headers: originHeaders(env), body: JSON.stringify(body), redirect: "manual", signal: AbortSignal.timeout(8000) });
+  if (!relayable(r)) throw new Error("origin not answering");
   const j = await r.json();
   const byId = new Map((Array.isArray(j) ? j : [j]).map((x) => [x.id, x]));
   return body.map((c) => { const x = byId.get(c.id); if (!x || x.error) throw new Error((x && x.error && x.error.message) || "no answer"); return x.result; });
@@ -183,7 +200,10 @@ async function evmRead(env, window = 24) {
       for (const b of blocks) if (b && b.miner) { const m = b.miner.toLowerCase(); proposers[m] = (proposers[m] || 0) + 1; }
     }
     return { ok: true, head, set: set.map((a) => a.toLowerCase()), proposers, window };
-  } catch (e) { return { ok: false, reason: String(e.message || e).slice(0, 120) }; }
+  } catch (e) {
+    // Fixed strings only: a raw error can name the private origin.
+    return { ok: false, reason: /chain id/.test(String(e.message)) ? "origin answered for a different chain" : "record chain origin not answering" };
+  }
 }
 
 // Network page (chain.unykorn.ai/network): latest blocks, finality, validators and nodes of both chains, record batches, Base checkpoints.
@@ -348,14 +368,14 @@ export default {
       try { return await unyGateway(request); } catch { return json({ error: "UnyKorn Chain did not answer" }, 502, 0); }
     }
     if (url.pathname === "/api/evm" && request.method === "POST") {
-      try { return await evmGateway(request, env); } catch { return json({ error: "the EVM record chain did not answer" }, 502, 0); }
+      try { return await evmGateway(request, env); } catch { return rpcError(-32000, "the record chain origin is not answering", 502); }
     }
     if ((url.pathname === "/api/uny" || url.pathname === "/api/evm") && request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
     }
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "read only" }, 405, 0);
     try {
-      if (url.pathname === "/api/overview") return await overview(env);
+      if (url.pathname === "/api/overview") return await overview(env, ctx);
       if (url.pathname.startsWith("/badge/")) return await badge(env, ctx, url);
       if (url.pathname === "/api/site") return await site(env, ctx);
       if (url.pathname === "/api/listings") return await listings(ctx);
