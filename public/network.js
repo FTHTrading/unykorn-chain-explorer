@@ -20,9 +20,39 @@
   }
   function rolePill(role, source) {
     const span = el("span", "role " + role, role === "validator" ? "Validator" : role === "follower" ? "Follower" : "–");
-    if (source === "documented" && role !== "none") span.title = "From the operations runbook, not a live read";
+    if (source === "documented" && role !== "none") span.title = "From the last verified operations note, not a live read";
     if (source === "documented" && role !== "none") span.append(document.createTextNode(" ·doc"));
     return span;
+  }
+  const STREAM = { rail: "Payments (x402 + MPP)", agents: "Agent IDs (ERC-8004)", desk: "Desk records", brokers: "Introducer network" };
+  const streamName = (s) => STREAM[String(s).replace(/^uny:/, "")] || String(s).replace(/^uny:/, "");
+  const chainName = (s) => (String(s).startsWith("uny:") ? "UnyKorn Chain" : "Record chain");
+
+  // Record layer first: totals, latest batch, latest Base checkpoint.
+  function renderRecords(r, cps, rc) {
+    if (r) {
+      setTick("rRecords", num(r.record_chain.records));
+      $("rRecordsSrc").textContent = "on the record chain, counted once each · " + num(r.uny.records) + " on UnyKorn Chain";
+      setTick("rBatches", num(r.batches_total));
+      $("rBatchesSrc").textContent = num(r.record_chain.batches) + " record chain · " + num(r.uny.batches) + " UnyKorn Chain" + (r.first_batch_at ? " · since " + new Date(r.first_batch_at).toISOString().slice(0, 10) : "");
+      $("rLast").textContent = r.last_batch_at ? ago(r.last_batch_at) : "–";
+      const sb = $("streamRows"); sb.replaceChildren();
+      for (const s of (r.streams || []).slice().sort((a, b) => (a.chain > b.chain ? 1 : a.chain < b.chain ? -1 : a.stream > b.stream ? 1 : -1))) {
+        const tr = el("tr");
+        tr.append(cell(streamName(s.stream))); tr.append(cell(s.chain)); tr.append(cell(num(s.batches), "r mono")); tr.append(cell(num(s.records), "r mono")); tr.append(cell(s.last_at ? ago(s.last_at) + " · block #" + num(s.last_block) : "–"));
+        sb.append(tr);
+      }
+    }
+    const cp = cps && cps[0];
+    if (cp) {
+      $("rCp").textContent = "#" + num(cp.block);
+      $("rCpSrc").textContent = "written " + ago(cp.at) + " · Base block #" + num(cp.base_block);
+      const a = $("cpLatestLink"); a.href = "https://basescan.org/tx/" + cp.base_tx; a.textContent = "Latest Base checkpoint ↗"; a.title = cp.base_tx;
+    }
+    if (rc) {
+      $("rHeight").textContent = rc.height != null ? "#" + num(rc.height) : "–";
+      $("rHeightSrc").textContent = "Besu QBFT, chain ID 37332" + (rc.reported_at ? " · reported " + ago(rc.reported_at) : "");
+    }
   }
 
   let seenTop = null;
@@ -33,11 +63,14 @@
       $("sVal").textContent = u.validators != null ? num(u.validators) : num(u.documented);
       $("sValSrc").textContent = u.validators != null ? "read live · Aura + GRANDPA" : "documented " + u.documented_as_of + " · live read unavailable";
       $("sEvmVal").textContent = e.validators != null ? num(e.validators) : num(e.documented);
-      $("sEvmValSrc").textContent = e.validators != null ? "read live · Besu QBFT, chain 37332" : "documented " + e.documented_as_of + " · no public EVM RPC yet";
+      $("sEvmValSrc").textContent = e.validators != null ? "read live · Besu QBFT, chain 37332" : "documented " + e.documented_as_of + " · public EVM gateway not yet served";
+      $("valSrc").textContent = "UNY set " + (u.source === "live" ? "live" : "documented") + " · EVM set " + (e.source === "live" ? "live" : "documented") + " · operator " + counts.operator;
+      $("evmRpcPill").textContent = e.source === "live" ? "live" : "documented";
+      $("evmRpcPill").className = "st " + (e.source === "live" ? "fin" : "pend");
     }
     if (!c || !c.ok) return;
     setTick("sBest", "#" + num(c.best));
-    $("sBestAge").textContent = c.blocks && c.blocks[0] ? "produced " + ago(c.blocks[0].time) : "";
+    $("sBestAge").textContent = c.blocks && c.blocks[0] ? "UnyKorn Chain Beta · produced " + ago(c.blocks[0].time) : "UnyKorn Chain Beta";
     setTick("sFin", "#" + num(c.finalized));
     $("sLag").textContent = c.lag === 0 ? "in step with the latest block" : c.lag + " block" + (c.lag === 1 ? "" : "s") + " behind the latest";
     $("sTime").textContent = c.avg_block_s != null ? c.avg_block_s + " s" : "–";
@@ -76,7 +109,7 @@
       const n = el("td"); n.append(el("span", "vdot v" + (i + 1))); n.append(document.createTextNode("Authority " + (i + 1))); tr.append(n);
       const acct = node && node.uny_account ? node.uny_account : c.authorities[i];
       const a = cell(short(acct, 8, 6), "mono"); a.title = acct; tr.append(a);
-      tr.append(cell(node ? node.label + " · " + node.provider : "–"));
+      tr.append(cell(node ? node.label + " · " + node.provider : "not in the node registry"));
       tr.append(cell(num(mine.length), "r mono"));
       tr.append(cell(mine[0] ? "#" + num(mine[0].number) + " · " + ago(mine[0].time) : "–"));
       vb.append(tr);
@@ -86,7 +119,7 @@
   // Nodes table grouped by region. Everything here comes from /api/network's nodes array.
   function renderNodes(nodes, regions, counts) {
     const body = $("nodeRows"); body.replaceChildren();
-    const groups = (regions || []).concat([{ key: "unknown", label: "Unregistered" }]);
+    const groups = (regions || []).concat([{ key: "unknown", label: "Not in the node registry" }]);
     for (const g of groups) {
       const rows = (nodes || []).filter((n) => n.region_key === g.key);
       if (!rows.length) continue;
@@ -107,13 +140,14 @@
     if (counts) $("nodesSrc").textContent = (nodes || []).length + " nodes · EVM set " + (counts.evm.source === "live" ? "live" : "documented") + " · UNY set " + (counts.uny.source === "live" ? "live" : "documented");
   }
 
-  function renderBatches(rows) {
+  // Latest batches of both chains, newest first.
+  function renderBatches(uny, evm) {
     const body = $("batchRows"); body.replaceChildren();
-    for (const r of rows || []) {
+    const rows = [...(uny || []), ...(evm || [])].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 12);
+    for (const r of rows) {
       const tr = el("tr");
-      const STREAM = { rail: "Payments (x402 + MPP)", agents: "Agent IDs (ERC-8004)", desk: "Desk records" };
-      const key = String(r.stream).replace(/^uny:/, "");
-      tr.append(cell(STREAM[key] || key));
+      tr.append(cell(chainName(r.stream)));
+      tr.append(cell(streamName(r.stream)));
       tr.append(cell("#" + num(r.seq), "r mono"));
       tr.append(cell(num(r.count), "r mono"));
       tr.append(cell(r.block != null ? "#" + num(r.block) : "–", "r mono"));
@@ -121,12 +155,12 @@
       tr.append(cell(ago(r.at)));
       body.append(tr);
     }
-    if (!body.children.length) { const tr = el("tr"); const td = cell("No batches yet.", "mini"); td.colSpan = 6; tr.append(td); body.append(tr); }
+    if (!body.children.length) { const tr = el("tr"); const td = cell("No batches yet.", "mini"); td.colSpan = 7; tr.append(td); body.append(tr); }
+    $("batchesSrc").textContent = "both chains · newest " + rows.length + " of all batches";
   }
 
-  function renderRecord(r, cps) {
+  function renderCheckpoints(r, cps) {
     pill("recPill", r && r.ok, "Recording", r && r.reason ? r.reason : "Not reporting");
-    $("rHeight").textContent = r && r.height != null ? "#" + num(r.height) + (r.reported_at ? " · reported " + ago(r.reported_at) : "") : "–";
     $("rVal").textContent = r ? "QBFT · " + (r.validators != null ? r.validators + " validators (live, head #" + num(r.evm_head) + ")" : "validator set not readable from the edge yet") : "–";
     $("rReg").textContent = r && r.registry ? r.registry : "–";
     const body = $("cpRows"); body.replaceChildren();
@@ -141,14 +175,39 @@
     if (!body.children.length) { const tr = el("tr"); const td = cell("No checkpoints yet.", "mini"); td.colSpan = 4; tr.append(td); body.append(tr); }
   }
 
+  // Verify a record in place: /api/verify returns the leaf, its batch and the sibling path for each chain it was recorded on.
+  async function verify(ref) {
+    const out = $("verifyOut");
+    out.textContent = "Checking…";
+    try {
+      const r = await fetch("/api/verify?ref=" + encodeURIComponent(ref), { cache: "no-store" });
+      const d = await r.json();
+      if (d.error) { out.textContent = d.error; return; }
+      if (!d.found) { out.textContent = "No public record with that id. Desk records are internal and are verified on the desk; payment receipts and agent cards are public."; return; }
+      out.replaceChildren();
+      out.append(el("div", null, "Record " + d.ref_id + " (" + d.ref_type + ") is in " + d.records.length + " batch" + (d.records.length === 1 ? "" : "es") + ":"));
+      for (const rec of d.records) {
+        const a = rec.anchor || {};
+        const line = el("div", "mono");
+        line.textContent = rec.chain + " · stream " + streamName(a.stream) + " · batch #" + num(a.seq) + " of " + num(a.count) + " records · block #" + num(a.block) + " · leaf " + short(rec.leaf, 10, 8) + " · root " + short(a.root, 10, 8) + (rec.path ? " · path of " + rec.path.length : " · full leaf list not on file, root only");
+        line.title = "tx " + (a.tx || "");
+        out.append(line);
+      }
+      out.append(el("div", null, "Recompute: sha256(left ‖ right) up the path from the leaf; the result must equal the root, and the root must be the one in the chain transaction."));
+    } catch { out.textContent = "The explorer could not check that just now."; }
+  }
+  $("verifyForm").addEventListener("submit", (e) => { e.preventDefault(); const v = $("verifyRef").value.trim(); if (v) verify(v); });
+  const qs = new URLSearchParams(location.search).get("ref"); if (qs) { $("verifyRef").value = qs; verify(qs); }
+
   async function load() {
     try {
       const d = await (await fetch("/api/network", { cache: "no-store" })).json();
+      renderRecords(d.records, d.checkpoints, d.record_chain);
       renderChain(d.chain, d.validators);
       renderAuthorities(d.chain, d.nodes);
       renderNodes(d.nodes, d.regions, d.validators);
-      renderBatches(d.batches);
-      renderRecord(d.record_chain, d.checkpoints);
+      renderBatches(d.batches, d.record_chain && d.record_chain.batches);
+      renderCheckpoints(d.record_chain, d.checkpoints);
     } catch (e) {
       pill("netPill", false, "", "Reconnecting…");
     }

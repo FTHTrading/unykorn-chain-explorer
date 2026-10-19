@@ -67,7 +67,7 @@ test("every EVM address in the runbooks maps to exactly one node", () => {
   assert.equal(new Set(NODES.map((n) => n.evm_address)).size, 8);
   assert.deepEqual([...new Set(NODES.map((n) => n.provider))].sort(), [...PROVIDERS].sort());
   assert.equal(DOCUMENTED.evm_validators, 6);
-  assert.equal(DOCUMENTED.uny_validators, 5);
+  assert.equal(DOCUMENTED.uny_validators, 8);
   assert.equal(NODES.filter((n) => n.evm_role === "validator").length, 6);
 });
 
@@ -95,7 +95,7 @@ test("when the EVM RPC is unreachable every EVM status is unknown and roles fall
   const nodes = buildNodes({ evm: { ok: false }, uny: { ok: false } });
   assert.ok(nodes.every((n) => n.evm_status === "unknown" && n.uny_status === "unknown" && n.status === "unknown"));
   assert.equal(nodes.filter((n) => n.evm_role === "validator").length, 6);
-  assert.equal(nodes.filter((n) => n.uny_role === "validator").length, 5);
+  assert.equal(nodes.filter((n) => n.uny_role === "validator").length, 8);
   assert.ok(nodes.every((n) => n.evm_source === "documented" && n.uny_source === "documented"));
 });
 
@@ -132,4 +132,60 @@ test("the network page carries both chains, a Nodes table and the three regions"
   assert.match(html, /id="sVal"/); assert.match(html, /id="sEvmVal"/);
   for (const r of ["Oracle", "AWS Virginia", "AWS Ireland"]) assert.ok(html.includes(r), r);
   assert.match(html, /all operated by UnyKorn today/i);
+});
+
+// Live fixture, read from rpc.unykorn.org/uny-beta on 2026-10-19 21:00Z (spec 101, 8 authorities). Hosts were
+// verified three ways that day (keystore file names, block authorship in each node's journal, Session::NextKeys):
+// index 0-3 = Oracle n1-n4, 4 = aws-use1, 5 = aws-euw1, 6 = aws-use1b, 7 = aws-euw1b.
+const AURA8 = ["081ed8e5c844cb4e17df058a887027e605dacb4c86c8f21f8aadd94cea72697e", "9a53e91f2c35599d2e486930bd592b3d760e5bed1a405e5c1cb2a41040ec7d0f", "4a522c72429cd5b79d776fe27e76893bf7c1d2d4991a764887b9d59b86f1c86c", "bc7db8a8569dd3b2bf292ac572b9a08050df9e0c95b50ff5944e29b77e629965", "b05ba39e8c04c9f9c4d80090ce072a25f13ed323986ca244479582580f2efc70", "8ebe448f02f78e989c2db7c02455bf8fcb3c7250c5cae5f8a617ba3b61ae477a", "4a76ba2b5ea77ca2b9cf89be08acb9830064dc5c682a527ba7fd167c19032568", "ae93b5674c3d6744f80a85bf3e928bb276c8db272fe515ba83352883f7a3ba3a"];
+const SESSION8 = ["081ed8e5c844cb4e17df058a887027e605dacb4c86c8f21f8aadd94cea72697e", "9a53e91f2c35599d2e486930bd592b3d760e5bed1a405e5c1cb2a41040ec7d0f", "4a522c72429cd5b79d776fe27e76893bf7c1d2d4991a764887b9d59b86f1c86c", "bc7db8a8569dd3b2bf292ac572b9a08050df9e0c95b50ff5944e29b77e629965", "d4626de6140a61829c4b81266f918e6b16673e51829f47cebc36cb30ec814436", "0e131e48e901654c5af8eecf753fa8ae3fe132d031a8e467c136e2a83b6ed32a", "929b2c50efeda6a04b7792bd6d57326938eabbecbba632b2d132f7fa8f94251a", "f67ebdb422522bd7aae56f7f58b4694511ca9f0da022e9b97c8f6e1b2c983f72"];
+const AURA8_HEX = "0x20" + AURA8.join(""), SESSION8_HEX = "0x20" + SESSION8.join("");
+
+test("the live 8-authority set (2026-10-19) maps every Aura index to a named node; nothing is unregistered", () => {
+  const aura = decodeKeyList(AURA8_HEX), session = decodeKeyList(SESSION8_HEX);
+  assert.equal(aura.length, 8); assert.equal(session.length, 8);
+  const nodes = buildNodes({ evm: { ok: false }, uny: { ok: true, aura, session, produced: { 5: 1, 6: 1, 7: 2 }, window: 12 } });
+  const by = Object.fromEntries(nodes.map((n) => [n.name, n]));
+  assert.deepEqual(nodes.filter((n) => n.label === "Unregistered UNY authority"), [], "no unlabelled authority");
+  assert.equal(nodes.length, 8, "exactly the eight registered nodes");
+  const expect = { "oracle-n1": 0, "oracle-n2": 1, "oracle-n3": 2, "oracle-n4": 3, "aws-use1": 4, "aws-euw1": 5, "aws-use1b": 6, "aws-euw1b": 7 };
+  for (const [name, idx] of Object.entries(expect)) {
+    assert.equal(by[name].uny_role, "validator", name);
+    assert.equal(by[name].uny_index, idx, name + " index");
+    assert.equal(by[name].uny_account, ss58Encode(session[idx]), name + " account");
+  }
+  assert.equal(by["aws-euw1"].uny_account, "5CPACxA1t6RqzEMSFAyB78shEzNjjdgJBsMZ52XNdU8Tjy2V");
+  assert.equal(by["aws-use1b"].uny_account, "5FNvwj7T9mkdxsbSbi8eSBi6M6XHbeW8wBbedYaJZAdomkpy");
+  assert.equal(by["aws-euw1b"].uny_account, "5HduHasbdwpTNPbUcQDUQpNTsCa1LBToNvzRQnB4zywXqybu");
+  assert.equal(by["aws-euw1b"].uny_status, "proposing"); assert.equal(by["aws-use1"].uny_status, "in set, no block in window");
+  // The documented fallback matches what was verified that day.
+  assert.equal(DOCUMENTED.uny_validators, 8); assert.equal(DOCUMENTED.as_of, "2026-10-19");
+});
+
+test("AWS accounts are matched by account, never by index, so a reordered set cannot mislabel a host", () => {
+  const aura = decodeKeyList(AURA8_HEX), session = decodeKeyList(SESSION8_HEX);
+  const swapped = [session[0], session[1], session[2], session[3], session[7], session[6], session[5], session[4]];
+  const nodes = buildNodes({ evm: { ok: false }, uny: { ok: true, aura, session: swapped, produced: {}, window: 12 } });
+  const by = Object.fromEntries(nodes.map((n) => [n.name, n]));
+  assert.equal(by["aws-euw1b"].uny_index, 4); assert.equal(by["aws-use1"].uny_index, 7); assert.equal(by["aws-euw1"].uny_index, 6);
+});
+
+// Diligence order: the record layer is the claim, so it comes first; block statistics come last.
+test("the network page leads with records, then who runs it, then block statistics", () => {
+  const html = readFileSync(join(PUBLIC, "network.html"), "utf8");
+  const at = (re) => { const m = html.search(re); assert.ok(m >= 0, String(re)); return m; };
+  const records = at(/id="records"/), verify = at(/id="verifyForm"/), checkpoints = at(/id="checkpoints"/), validators = at(/id="validators"/), nodes = at(/id="nodes"/), blocks = at(/id="blocks"/);
+  assert.ok(verify < records && records < checkpoints && checkpoints < validators && validators < nodes && nodes < blocks, "order: verify, records, checkpoints, validators, nodes, blocks");
+  assert.match(html, /id="cpLatestLink"/, "latest checkpoint has its own Basescan link");
+  assert.match(html, /basescan\.org/);
+  assert.match(html, /run by UnyKorn LLC today/);
+  assert.match(html, /independent operator/i);
+  assert.match(html, /Block statistics are not the claim/);
+  for (const banned of [/trustless/i, /decentrali[sz]ed/i, /\binsured\b/i, /\bimmutable\b/i, /custod/i]) assert.doesNotMatch(html, banned);
+});
+
+test("the page no longer calls the Oracle pairing a convention", () => {
+  const html = readFileSync(join(PUBLIC, "network.html"), "utf8");
+  assert.doesNotMatch(html, /not visible from outside the host/);
+  assert.match(html, /verified on 2026-10-19/);
 });

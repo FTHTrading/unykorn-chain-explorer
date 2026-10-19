@@ -22,9 +22,24 @@ database_id = "c523a3e5-64dd-4843-a551-fa59815d9dc9"
 [observability]
 enabled = true
 
-# EVM record chain read (validator set + recent proposers for /api/network and /api/overview).
-# Besu's RPC lives on the private network only; no public EVM gateway exists yet (rpc.unykorn.org root is Apostle 7332,
-# /uny-beta is the UNY chain). Set EVM_RPC to a read-only gateway for chain 37332 when one is published; until then the
-# EVM validator figure is reported as unavailable, never as a fixed number.
-# [vars]
-# EVM_RPC = "https://rpc.unykorn.org/evm"
+# EVM record chain (Besu QBFT, chain 37332): read origin for /api/network, /api/overview and the public gateway /api/evm.
+# Besu's RPC lives on the private network only. The origin URL is a Worker SECRET set at deploy (never committed), because
+# it names a private hostname behind Cloudflare Access:
+#   wrangler secret put EVM_RPC            e.g. https://evm-origin.unykorn.org  (tunnel 98795c02 -> Oracle n3, 127.0.0.1:8547)
+#   wrangler secret put EVM_ACCESS_ID      Cloudflare Access service token id for that hostname
+#   wrangler secret put EVM_ACCESS_SECRET  Cloudflare Access service token secret
+# Until the secret exists, /api/evm answers 503 "documented but not yet served" and every EVM figure is reported as
+# unavailable, never as a fixed number. Ship receipt: .forge/ship-receipt-evm-gateway.md (needs Kevan's go).
+
+# Rate limits for /api/evm: 60 calls a minute per client address, 600 a minute for everyone together (protects the origin).
+[[unsafe.bindings]]
+name = "EVM_RL"
+type = "ratelimit"
+namespace_id = "37332001"
+simple = { limit = 60, period = 60 }
+
+[[unsafe.bindings]]
+name = "EVM_RL_ALL"
+type = "ratelimit"
+namespace_id = "37332002"
+simple = { limit = 600, period = 60 }

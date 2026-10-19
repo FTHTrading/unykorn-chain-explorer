@@ -1,15 +1,21 @@
 // Node registry for both UnyKorn chains and the merge of that registry with live validator data.
-// Addresses and roles come from unykorn-chain/docs/ops/aws-node-use1.md, aws-node-euw1.md, aws-node-b.md and
+// EVM addresses and roles come from unykorn-chain/docs/ops/aws-node-use1.md, aws-node-euw1.md, aws-node-b.md and
 // devnet/networkFiles/keys (verified 2026-10-11). Live data always wins over the registry; the registry only names nodes.
-// uny_index pairs the four Oracle Aura authorities to Oracle nodes 1-4 in Aura order. Which Oracle process holds which key is
-// not visible from outside the host, so that pairing is a convention (UNVERIFIED), and the page says so. The AWS Virginia
-// authority is matched by its registered account, which is verified.
+// UNY: every authority is matched to its host by its Session validator account. Oracle accounts are their own Aura keys
+// (spec-101 migration rule) and uny_index pairs them to uny-validator@1..4; the AWS accounts were registered with
+// session.setKeys and are matched by account. All eight pairings were verified on 2026-10-19 three ways: the keystore file
+// names on each host (public keys only), block authorship in each node's journal (slot mod 8), and Session::NextKeys on
+// chain. Evidence: side-session notes, chain-network-diligence/01-uny-authority-key-host-table.md.
 import { ss58Encode } from "./scale.js";
 
 export const PROVIDERS = ["Oracle Cloud", "AWS"];
 export const UNY_USE1_ACCOUNT = "5GsBFMcqdJ2suMWwi4YBBMF98eEt8dHvMyEoAbCEDYHeEtSM";
-// What the runbooks say the sets are. Used only when a live read is not available, and labelled "documented" then.
-export const DOCUMENTED = { evm_validators: 6, uny_validators: 5, regions: 3, as_of: "2026-10-11", source: "unykorn-chain/docs/ops/aws-node-b.md" };
+export const UNY_EUW1_ACCOUNT = "5CPACxA1t6RqzEMSFAyB78shEzNjjdgJBsMZ52XNdU8Tjy2V";
+export const UNY_USE1B_ACCOUNT = "5FNvwj7T9mkdxsbSbi8eSBi6M6XHbeW8wBbedYaJZAdomkpy";
+export const UNY_EUW1B_ACCOUNT = "5HduHasbdwpTNPbUcQDUQpNTsCa1LBToNvzRQnB4zywXqybu";
+export const UNY_AWS_ACCOUNTS = [UNY_USE1_ACCOUNT, UNY_EUW1_ACCOUNT, UNY_USE1B_ACCOUNT, UNY_EUW1B_ACCOUNT];
+// What was verified the last time someone looked. Used only when a live read is not available, and labelled "documented" then.
+export const DOCUMENTED = { evm_validators: 6, uny_validators: 8, regions: 3, as_of: "2026-10-19", source: "chain-network-diligence/01-uny-authority-key-host-table.md (unykorn-chain/docs/ops/aws-node-b.md for the EVM set)" };
 
 export const NODES = [
   { name: "oracle-n1", label: "Oracle node 1", provider: "Oracle Cloud", region: "Ashburn, Virginia (Oracle)", region_key: "oracle", evm_address: "0x5a3e219cb2d6e2f88d5871bbca54f4eeb7ab3303", evm_role: "validator", uny_role: "validator", uny_index: 0 },
@@ -17,9 +23,9 @@ export const NODES = [
   { name: "oracle-n3", label: "Oracle node 3", provider: "Oracle Cloud", region: "Ashburn, Virginia (Oracle)", region_key: "oracle", evm_address: "0xffa62f5ea25781e834d332da3c270296feae118b", evm_role: "follower", uny_role: "validator", uny_index: 2 },
   { name: "oracle-n4", label: "Oracle node 4", provider: "Oracle Cloud", region: "Ashburn, Virginia (Oracle)", region_key: "oracle", evm_address: "0xffd201305ef30baf9b20fde0b9548b15f49e4f79", evm_role: "follower", uny_role: "validator", uny_index: 3 },
   { name: "aws-use1", label: "AWS Virginia use1", provider: "AWS", region: "us-east-1, Virginia", region_key: "aws-virginia", evm_address: "0x664e7dc076c0ec4de2f1b2dcae873793350dd27a", evm_role: "validator", uny_role: "validator", uny_account: UNY_USE1_ACCOUNT },
-  { name: "aws-use1b", label: "AWS Virginia use1b", provider: "AWS", region: "us-east-1, Virginia", region_key: "aws-virginia", evm_address: "0x3affd9da79699b5677e659782c5559d25b683b97", evm_role: "validator", uny_role: "follower" },
-  { name: "aws-euw1", label: "AWS Ireland euw1", provider: "AWS", region: "eu-west-1, Ireland", region_key: "aws-ireland", evm_address: "0x74b56b7b406a8839051285e86bcdb62cc482a35c", evm_role: "validator", uny_role: "follower" },
-  { name: "aws-euw1b", label: "AWS Ireland euw1b", provider: "AWS", region: "eu-west-1, Ireland", region_key: "aws-ireland", evm_address: "0x88e8c6eadb12323d50637bec3af679a31e03299e", evm_role: "validator", uny_role: "follower" },
+  { name: "aws-use1b", label: "AWS Virginia use1b", provider: "AWS", region: "us-east-1, Virginia", region_key: "aws-virginia", evm_address: "0x3affd9da79699b5677e659782c5559d25b683b97", evm_role: "validator", uny_role: "validator", uny_account: UNY_USE1B_ACCOUNT },
+  { name: "aws-euw1", label: "AWS Ireland euw1", provider: "AWS", region: "eu-west-1, Ireland", region_key: "aws-ireland", evm_address: "0x74b56b7b406a8839051285e86bcdb62cc482a35c", evm_role: "validator", uny_role: "validator", uny_account: UNY_EUW1_ACCOUNT },
+  { name: "aws-euw1b", label: "AWS Ireland euw1b", provider: "AWS", region: "eu-west-1, Ireland", region_key: "aws-ireland", evm_address: "0x88e8c6eadb12323d50637bec3af679a31e03299e", evm_role: "validator", uny_role: "validator", uny_account: UNY_EUW1B_ACCOUNT },
 ];
 
 export const REGIONS = [
@@ -63,7 +69,7 @@ export function buildNodes({ evm, uny }) {
     let idx = -1;
     if (unyLive) {
       if (n.uny_account) idx = accounts.indexOf(n.uny_account);
-      else if (n.uny_index != null && n.uny_index < accounts.length && accounts[n.uny_index] !== UNY_USE1_ACCOUNT) idx = n.uny_index;
+      else if (n.uny_index != null && n.uny_index < accounts.length && !UNY_AWS_ACCOUNTS.includes(accounts[n.uny_index])) idx = n.uny_index;
       row.uny_role = idx >= 0 ? "validator" : "follower";
       row.uny_index = idx >= 0 ? idx : null;
       row.uny_source = "live";

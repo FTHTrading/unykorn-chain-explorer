@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>UnyKorn Chain · Network explorer</title>
-<meta name="description" content="Live explorer for UnyKorn Chain Beta: blocks, finality, validators, record batches and daily checkpoints on Base, read live from the network.">
+<title>UnyKorn Chain · Proof rail</title>
+<meta name="description" content="The UnyKorn proof rail, read live: records anchored in 15-minute Merkle batches, the daily checkpoint on Base, who runs the validators, and the block statistics behind it.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/app.css">
@@ -20,58 +20,79 @@
   </div>
 
   <header class="nethero">
-    <span class="eyebrow">UnyKorn Chain · Beta network</span>
-    <h1>Network explorer</h1>
-    <p class="lede">UnyKorn runs two chains: UnyKorn Chain Beta, written in Rust on the Polkadot SDK (blocks every six seconds, finalized by GRANDPA), and the EVM record chain (Besu QBFT, chain ID 37332). Their validators run in three regions across two providers (Oracle Cloud Ashburn, AWS Virginia, AWS Ireland), all operated by UnyKorn today. Every figure below is read from the networks and refreshes on its own; anything that cannot be read live says so.</p>
-    <div class="row cta"><a class="btn" href="https://proof.unykorn.org">Verify a record on the chain</a><a class="btn ghost" href="/#verify">Verify a real payment</a><a class="btn ghost" href="#checkpoints">See the Base checkpoints</a></div>
+    <span class="eyebrow">UnyKorn Chain · the proof rail</span>
+    <h1>Records, anchored and checkpointed</h1>
+    <p class="lede">Every receipt, approval and document that passes through a UnyKorn desk is fingerprinted, batched every 15 minutes as a Merkle root onto the UnyKorn record chain, and once a day the record chain's latest block is checkpointed to Base, a public network UnyKorn does not run. Verify without trusting us: a record, its batch and the Base transaction can be checked by anyone, from here or from your own node. Every figure on this page is read live from the networks; anything that cannot be read live says so.</p>
+    <div class="row cta"><a class="btn" href="#verify">Verify a record</a><a class="btn ghost" id="cpLatestLink" href="https://basescan.org/address/0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" target="_blank" rel="noopener">Latest Base checkpoint ↗</a><a class="btn ghost" href="#rpc">Read the chain yourself</a></div>
   </header>
 
-  <section class="nstats" aria-label="Network status" aria-live="polite">
-    <div class="nstat"><span class="eyebrow">Latest block</span><b class="mono" id="sBest">–</b><span class="src" id="sBestAge">&nbsp;</span></div>
-    <div class="nstat"><span class="eyebrow">Finalized block</span><b class="mono" id="sFin">–</b><span class="src" id="sLag">&nbsp;</span></div>
-    <div class="nstat"><span class="eyebrow">Block time</span><b class="mono" id="sTime">–</b><span class="src">average of the latest blocks</span></div>
-    <div class="nstat"><span class="eyebrow">UNY validators</span><b class="mono" id="sVal">–</b><span class="src" id="sValSrc">Aura block production + GRANDPA finality</span></div>
-    <div class="nstat"><span class="eyebrow">EVM validators</span><b class="mono" id="sEvmVal">–</b><span class="src" id="sEvmValSrc">Besu QBFT, record chain 37332</span></div>
-    <div class="nstat"><span class="eyebrow">Connected peers</span><b class="mono" id="sPeers">–</b><span class="src">as seen by the public RPC node</span></div>
-    <div class="nstat"><span class="eyebrow">Runtime</span><b class="mono" id="sRt">–</b><span class="src" id="sTok">&nbsp;</span></div>
+  <section class="nstats" aria-label="Record layer" aria-live="polite">
+    <div class="nstat"><span class="eyebrow">Records anchored</span><b class="mono" id="rRecords">–</b><span class="src" id="rRecordsSrc">on the record chain, counted once each</span></div>
+    <div class="nstat"><span class="eyebrow">Batches written</span><b class="mono" id="rBatches">–</b><span class="src" id="rBatchesSrc">both chains, since batch one</span></div>
+    <div class="nstat"><span class="eyebrow">Latest batch</span><b class="mono" id="rLast">–</b><span class="src">every 15 minutes when there is something new</span></div>
+    <div class="nstat"><span class="eyebrow">Latest Base checkpoint</span><b class="mono" id="rCp">–</b><span class="src" id="rCpSrc">once a day, record chain block → Base</span></div>
+    <div class="nstat"><span class="eyebrow">Record chain block</span><b class="mono" id="rHeight">–</b><span class="src" id="rHeightSrc">Besu QBFT, chain ID 37332</span></div>
+    <div class="nstat"><span class="eyebrow">UnyKorn Chain block</span><b class="mono" id="sBest">–</b><span class="src" id="sBestAge">&nbsp;</span></div>
   </section>
 
-  <div class="ngrid">
-    <section class="block ncard" id="blocks">
-      <div class="nhead"><h2>Latest blocks</h2><span class="mini" id="blocksAt"></span></div>
-      <div class="table-wrap">
-        <table class="ntable">
-          <thead><tr><th>Block</th><th>Hash</th><th>Produced</th><th>Validator</th><th class="r">Extrinsics</th><th>Status</th></tr></thead>
-          <tbody id="blockRows"><tr><td colspan="6" class="mini">Reading the network…</td></tr></tbody>
-        </table>
-      </div>
-    </section>
+  <section class="block ncard" id="verify">
+    <div class="nhead"><h2>Verify a record</h2><span class="mini">payment receipts and agent cards; desk records are verified on the desk</span></div>
+    <form class="row" id="verifyForm" novalidate>
+      <input id="verifyRef" class="mono" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="receipt id, for example g402-22fd3c6e1963d1e5" aria-label="Record id" style="flex:1;min-width:240px">
+      <button class="btn" type="submit">Verify</button>
+      <a class="btn ghost" href="https://proof.unykorn.org" target="_blank" rel="noopener">Full explorer ↗</a>
+    </form>
+    <div id="verifyOut" class="note" aria-live="polite">Enter a record id. The answer shows the fingerprint, the batch it sits in, the sibling path to the batch's Merkle root, and the chain transaction that carries that root. Recompute the root yourself with the path and compare it with the transaction.</div>
+  </section>
 
-    <aside class="block ncard" aria-label="Network details">
-      <div class="nhead"><h2>Network details</h2></div>
-      <dl class="kvs nkvs">
-        <dt>Network</dt><dd id="dName">–</dd>
-        <dt>Framework</dt><dd>Polkadot SDK (Rust)</dd>
-        <dt>Block production</dt><dd>Aura, 6-second slots</dd>
-        <dt>Finality</dt><dd>GRANDPA (deterministic)</dd>
-        <dt>Native coin</dt><dd id="dTok">–</dd>
-        <dt>Genesis</dt><dd class="mono" id="dGen">–</dd>
-        <dt>Public RPC</dt><dd class="mono">rpc.unykorn.org/uny-beta</dd>
-        <dt>Read gateway</dt><dd class="mono">chain.unykorn.ai/api/uny</dd>
-      </dl>
-      <p class="note">The public gateway answers read-only calls (blocks, state, runtime). Writes are limited to UnyKorn's recording account.</p>
-    </aside>
-  </div>
+  <section class="block ncard" id="records">
+    <div class="nhead"><h2>Record batches</h2><span class="mini" id="batchesSrc">both chains · newest first</span></div>
+    <p class="note">Each batch is a Merkle root over receipts, agent identity cards and internal desk records. Only fingerprints are written, never message text, names, wallet addresses or amounts. The same batches go to the record chain (checkpointed to Base) and to UnyKorn Chain (finalized by GRANDPA). Record volume is small today: the desks that write here are early, and the FTH program console, reserve ledger and attestation page write to this chain from day one.</p>
+    <div class="table-wrap">
+      <table class="ntable">
+        <thead><tr><th>Chain</th><th>Stream</th><th class="r">Batch</th><th class="r">Records</th><th class="r">Block</th><th>Transaction</th><th>Written</th></tr></thead>
+        <tbody id="batchRows"></tbody>
+      </table>
+    </div>
+    <div class="table-wrap" style="margin-top:12px">
+      <table class="ntable">
+        <thead><tr><th>Stream</th><th>Chain</th><th class="r">Batches</th><th class="r">Records</th><th>Last written</th></tr></thead>
+        <tbody id="streamRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="block ncard" id="checkpoints">
+    <div class="nhead"><h2>Daily checkpoints on Base</h2><span id="recPill" class="pill st-BUILD">…</span></div>
+    <p class="note">Once a day a fingerprint of the record chain's latest block, with the latest root of every stream, is written to Base by UnyKorn's checkpoint wallet. Base is a public network UnyKorn does not run, so rewriting our history after a checkpoint would show. Open the transaction on Basescan and compare its data with the digest shown here.</p>
+    <dl class="kvs nkvs inline">
+      <dt>Record chain</dt><dd id="rVal">–</dd>
+      <dt>Anchor registry</dt><dd class="mono" id="rReg">–</dd>
+      <dt>Checkpoint wallet</dt><dd class="mono"><a href="https://basescan.org/address/0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" target="_blank" rel="noopener">0x1615Aa2A…b75B ↗</a></dd>
+    </dl>
+    <div class="table-wrap">
+      <table class="ntable">
+        <thead><tr><th class="r">Record chain block</th><th>Base transaction</th><th class="r">Base block</th><th>Written</th></tr></thead>
+        <tbody id="cpRows"></tbody>
+      </table>
+    </div>
+  </section>
 
   <section class="block ncard" id="validators">
-    <div class="nhead"><h2>UNY authorities</h2><span class="mini">blocks in the latest window</span></div>
+    <div class="nhead"><h2>Who runs it</h2><span class="mini" id="valSrc">read live</span></div>
+    <p class="note"><b>All validators of both chains are run by UnyKorn LLC today</b>, in three regions across two cloud providers (Oracle Cloud Ashburn, AWS Virginia, AWS Ireland). That is why the daily Base checkpoint exists: it is the part of the record UnyKorn cannot change on its own. An independent operator is the next milestone, admitted under the on-chain council that UnyKorn Chain spec 101 already carries.</p>
+    <div class="nstats" style="margin:12px 0 14px">
+      <div class="nstat"><span class="eyebrow">UNY authorities</span><b class="mono" id="sVal">–</b><span class="src" id="sValSrc">Aura block production + GRANDPA finality</span></div>
+      <div class="nstat"><span class="eyebrow">EVM validators</span><b class="mono" id="sEvmVal">–</b><span class="src" id="sEvmValSrc">Besu QBFT, record chain 37332</span></div>
+      <div class="nstat"><span class="eyebrow">Regions</span><b class="mono">3</b><span class="src">2 providers · 1 operator</span></div>
+    </div>
     <div class="table-wrap">
       <table class="ntable">
         <thead><tr><th>Authority</th><th>Account</th><th>Node</th><th class="r">Blocks produced</th><th>Last block</th></tr></thead>
         <tbody id="valRows"></tbody>
       </table>
     </div>
-    <p class="note">Aura authorities and their session accounts are read live from the chain. The account of each Oracle authority is its Aura key; the AWS Virginia authority registered a separate account and is matched by it. Oracle authorities are paired to Oracle nodes 1 to 4 in Aura order; which Oracle process holds which key is not visible from outside the host.</p>
+    <p class="note">Aura authorities and their session accounts are read live from UnyKorn Chain. Each authority is joined to the node that holds its keys; all eight pairings were verified on 2026-10-19 from the keystore file names on each host, from block authorship in each node's own log, and from the session keys registered on chain.</p>
   </section>
 
   <section class="block ncard" id="nodes">
@@ -82,38 +103,52 @@
         <tbody id="nodeRows"><tr><td colspan="7" class="mini">Reading the networks…</td></tr></tbody>
       </table>
     </div>
-    <p class="note" id="nodesNote">Three regions: Oracle Cloud (Ashburn), AWS Virginia (us-east-1) and AWS Ireland (eu-west-1), all operated by UnyKorn today. Roles come from the live validator sets where the chain can be read from the edge; "documented" means the figure is from the operations runbook, not a live read. A node is marked proposing only when one of the latest blocks carries its signature; followers have no public telemetry and show as unknown. The next milestone admits independent operators under an on-chain council.</p>
+    <p class="note" id="nodesNote">Three regions: Oracle Cloud (Ashburn), AWS Virginia (us-east-1) and AWS Ireland (eu-west-1), all operated by UnyKorn today. Roles come from the live validator sets where the chain can be read from the edge; "documented" means the figure is from the last verified operations note, not a live read. A node is marked proposing only when one of the latest blocks carries its signature; followers have no public telemetry and show as unknown.</p>
   </section>
 
-  <section class="block ncard" id="records">
-    <div class="nhead"><h2>Record batches on UnyKorn Chain</h2><span class="mini">every 15 minutes</span></div>
-    <p class="note">Each batch is a Merkle root over receipts, agent identity cards and internal records. Only fingerprints are written, never message text, names, wallet addresses or amounts.</p>
-    <div class="table-wrap">
-      <table class="ntable">
-        <thead><tr><th>Stream</th><th class="r">Batch</th><th class="r">Records</th><th class="r">Block</th><th>Extrinsic</th><th>Written</th></tr></thead>
-        <tbody id="batchRows"></tbody>
-      </table>
+  <section class="block ncard" id="blocks">
+    <div class="nhead"><h2>Block statistics</h2><span class="mini" id="blocksAt"></span></div>
+    <p class="note">Block statistics are not the claim; the anchored records and the daily public checkpoint are. UnyKorn Chain makes a block every six seconds whether or not there is anything to record (the one extrinsic in an empty block is its timestamp), so block counts say nothing about activity. They are shown so the chain's liveness and finality can be checked.</p>
+    <div class="nstats" style="margin:12px 0 14px">
+      <div class="nstat"><span class="eyebrow">Finalized block</span><b class="mono" id="sFin">–</b><span class="src" id="sLag">&nbsp;</span></div>
+      <div class="nstat"><span class="eyebrow">Block time</span><b class="mono" id="sTime">–</b><span class="src">average of the latest blocks</span></div>
+      <div class="nstat"><span class="eyebrow">Connected peers</span><b class="mono" id="sPeers">–</b><span class="src">as seen by the public RPC node</span></div>
+      <div class="nstat"><span class="eyebrow">Runtime</span><b class="mono" id="sRt">–</b><span class="src" id="sTok">&nbsp;</span></div>
+    </div>
+    <div class="ngrid">
+      <div>
+        <div class="table-wrap">
+          <table class="ntable">
+            <thead><tr><th>Block</th><th>Hash</th><th>Produced</th><th>Validator</th><th class="r">Extrinsics</th><th>Status</th></tr></thead>
+            <tbody id="blockRows"><tr><td colspan="6" class="mini">Reading the network…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <aside aria-label="Network details">
+        <dl class="kvs nkvs">
+          <dt>Network</dt><dd id="dName">–</dd>
+          <dt>Framework</dt><dd>Polkadot SDK (Rust)</dd>
+          <dt>Block production</dt><dd>Aura, 6-second slots</dd>
+          <dt>Finality</dt><dd>GRANDPA (deterministic)</dd>
+          <dt>Native coin</dt><dd id="dTok">–</dd>
+          <dt>Genesis</dt><dd class="mono" id="dGen">–</dd>
+        </dl>
+      </aside>
     </div>
   </section>
 
-  <section class="block ncard" id="checkpoints">
-    <div class="nhead"><h2>Record chain and daily checkpoints on Base</h2><span id="recPill" class="pill st-BUILD">…</span></div>
-    <p class="note">Our EVM record chain (chain ID 37332) carries the same batches, and once a day a fingerprint of its latest block is written to Base, a public network UnyKorn does not run. Rewriting history would break that public link.</p>
-    <dl class="kvs nkvs inline">
-      <dt>Record chain block</dt><dd class="mono" id="rHeight">–</dd>
-      <dt>Consensus</dt><dd id="rVal">–</dd>
-      <dt>Anchor registry</dt><dd class="mono" id="rReg">–</dd>
+  <section class="block ncard" id="rpc">
+    <div class="nhead"><h2>Read the chain yourself</h2><span class="mini">read-only gateways</span></div>
+    <dl class="kvs nkvs">
+      <dt>UnyKorn Chain, public RPC</dt><dd class="mono">rpc.unykorn.org/uny-beta <span class="st fin">live</span></dd>
+      <dt>UnyKorn Chain, read gateway</dt><dd class="mono">chain.unykorn.ai/api/uny <span class="st fin">live</span></dd>
+      <dt>Record chain 37332, read gateway</dt><dd class="mono">chain.unykorn.ai/api/evm <span class="st pend" id="evmRpcPill">documented</span></dd>
     </dl>
-    <div class="table-wrap">
-      <table class="ntable">
-        <thead><tr><th class="r">Record chain block</th><th>Base transaction</th><th class="r">Base block</th><th>Written</th></tr></thead>
-        <tbody id="cpRows"></tbody>
-      </table>
-    </div>
+    <p class="note">The gateways answer read-only JSON-RPC: blocks, transactions, state and the validator set. On the record chain gateway, <span class="mono">eth_getLogs</span> is limited to the anchor registry contracts over a bounded block range, and there is a rate limit of 60 calls a minute per client. Writes are limited to UnyKorn's recording accounts and never pass through a gateway. The record chain gateway is documented here before it is served; it reads from a non-validating follower node, and until it is switched on the EVM figures above say "unavailable" rather than a number. Hashing rules for leaves and roots are the same on both chains (SHA-256, pairwise, odd node duplicated).</p>
   </section>
 
   <footer class="foot">
-    UnyKorn LLC, Wyoming. UnyKorn Chain Beta is operated by UnyKorn. This page describes technology and live operations. It is not an offer to sell, or a solicitation of an offer to buy, any security or token, and it is not financial, legal or tax advice.
+    UnyKorn LLC, Wyoming. UnyKorn Chain Beta and the UnyKorn record chain are operated by UnyKorn LLC. This page describes technology and live operations. It is not an offer to sell, or a solicitation of an offer to buy, any security or token, and it is not financial, legal or tax advice.
   </footer>
 </div>
 <script src="/network.js"></script>

@@ -3,6 +3,7 @@ import { chainHealthOf } from "./health.js";
 import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, chainOf, PUBLIC_VERIFY_STREAMS, registryOf } from "./queries.js";
 import { fetchRail } from "./rail.js";
 import { screen, UNY_ORIGIN } from "./unyrpc.js";
+import { screenEvm, clientKey, originHeaders, EVM_CHAIN_ID } from "./evmrpc.js";
 import { fetchListings } from "./listings.js";
 import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
 import { shapeReceipts, shapeAnchors } from "./live.js";
@@ -142,28 +143,43 @@ async function unyBatch(calls) {
   return out;
 }
 
+// Public read-only JSON-RPC gateway to the EVM record chain (chain 37332). Allowlisted methods only (src/evmrpc.js), two rate
+// limits (per client and for everyone together), and the origin is a Worker secret (EVM_RPC) that may sit behind Cloudflare
+// Access (EVM_ACCESS_ID / EVM_ACCESS_SECRET). Fails closed: no origin or no limiter means 503, never an open proxy.
+async function evmGateway(request, env) {
+  if (!env.EVM_RPC) return json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "the EVM record chain gateway is documented but not yet served" } }, 503, 0);
+  if (!env.EVM_RL || !env.EVM_RL_ALL) return json({ jsonrpc: "2.0", id: null, error: { code: -32000, message: "gateway rate limiter not configured" } }, 503, 0);
+  let body;
+  try { body = JSON.parse(await request.text()); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }, 400, 0); }
+  const ok = screenEvm(body);
+  if (!ok.ok) return json({ jsonrpc: "2.0", id: null, error: { code: -32601, message: ok.error } }, 403, 0);
+  const [mine, all] = await Promise.all([env.EVM_RL.limit({ key: clientKey(request) }), env.EVM_RL_ALL.limit({ key: "all" })]);
+  if (!mine.success || !all.success) return json({ jsonrpc: "2.0", id: null, error: { code: -32005, message: "rate limit: try again in a minute" } }, 429, 0);
+  const r = await fetch(env.EVM_RPC, { method: "POST", headers: originHeaders(env), body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+  return new Response(await r.text(), { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" } });
+}
+
 // EVM record chain (Besu QBFT, chainId 37332) read: validator set and the proposers of the last `window` blocks.
-// Besu's RPC is reachable only on the private network today; EVM_RPC (wrangler var) names a gateway when one exists.
+// Besu's RPC is reachable only on the private network today; EVM_RPC (Worker secret) names the read origin when one exists.
 // Without it, this returns { ok: false } and every EVM figure is reported as unavailable, never as a fixed number.
-async function evmBatch(url, calls) {
+async function evmBatch(env, calls) {
   const body = calls.map((c, i) => ({ jsonrpc: "2.0", id: i, method: c[0], params: c[1] || [] }));
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
+  const r = await fetch(env.EVM_RPC, { method: "POST", headers: originHeaders(env), body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error("EVM RPC answered " + r.status);
   const j = await r.json();
   const byId = new Map((Array.isArray(j) ? j : [j]).map((x) => [x.id, x]));
   return body.map((c) => { const x = byId.get(c.id); if (!x || x.error) throw new Error((x && x.error && x.error.message) || "no answer"); return x.result; });
 }
 async function evmRead(env, window = 24) {
-  const url = env && env.EVM_RPC;
-  if (!url) return { ok: false, reason: "no public EVM RPC configured (EVM_RPC)" };
+  if (!env || !env.EVM_RPC) return { ok: false, reason: "no public EVM RPC configured (EVM_RPC)" };
   try {
-    const [chainId, headHex, set] = await evmBatch(url, [["eth_chainId"], ["eth_blockNumber"], ["qbft_getValidatorsByBlockNumber", ["latest"]]]);
-    if (parseInt(chainId, 16) !== 37332) throw new Error("unexpected chain id " + chainId);
+    const [chainId, headHex, set] = await evmBatch(env, [["eth_chainId"], ["eth_blockNumber"], ["qbft_getValidatorsByBlockNumber", ["latest"]]]);
+    if (parseInt(chainId, 16) !== EVM_CHAIN_ID) throw new Error("unexpected chain id " + chainId);
     const head = parseInt(headHex, 16);
     const proposers = {};
     if (window > 0) {
       const nums = Array.from({ length: Math.min(window, head + 1) }, (_, i) => head - i);
-      const blocks = await evmBatch(url, nums.map((n) => ["eth_getBlockByNumber", ["0x" + n.toString(16), false]]));
+      const blocks = await evmBatch(env, nums.map((n) => ["eth_getBlockByNumber", ["0x" + n.toString(16), false]]));
       for (const b of blocks) if (b && b.miner) { const m = b.miner.toLowerCase(); proposers[m] = (proposers[m] || 0) + 1; }
     }
     return { ok: true, head, set: set.map((a) => a.toLowerCase()), proposers, window };
@@ -196,20 +212,36 @@ async function network(env, ctx) {
     uny = { ok: true, aura, session, produced: producedByAuthority(rows), window: rows.length };
     chain = { ok: true, name, best, finalized, lag: best - finalized, peers: health.peers, syncing: health.isSyncing, runtime: version.specName, spec_version: version.specVersion, token: props.tokenSymbol, decimals: props.tokenDecimals, genesis, validators: aura.length, validators_source: "live", authorities: aura, avg_block_s: avgBlockSeconds(rows), blocks: rows };
   } catch (e) { chain = { ok: false }; }
-  const [batches, record, checkpoints, hb, evm] = await Promise.all([
+  const [batches, record, checkpoints, hb, evm, stats, span] = await Promise.all([
     env.DB.prepare("SELECT stream, seq, count, block, tx, at FROM anchors WHERE stream LIKE 'uny:%' ORDER BY at DESC LIMIT 8").all(),
-    env.DB.prepare("SELECT stream, seq, count, block, tx, at, contract FROM anchors WHERE stream NOT LIKE 'uny:%' ORDER BY at DESC LIMIT 6").all(),
+    env.DB.prepare("SELECT stream, seq, count, block, tx, at, contract FROM anchors WHERE stream NOT LIKE 'uny:%' ORDER BY at DESC LIMIT 8").all(),
     env.DB.prepare("SELECT block, base_tx, base_block, at FROM checkpoints ORDER BY block DESC LIMIT 5").all(),
     kv(env, "chain_heartbeat"),
     evmPromise,
+    // Records = distinct items per stream (a few receipts were written twice during setup; count each once), same rule as /api/overview.
+    env.DB.prepare("SELECT a.stream, a.batches, a.last_block, a.last_at, COALESCE(l.records, a.total) AS records FROM (SELECT stream, count(*) AS batches, sum(count) AS total, max(block) AS last_block, max(at) AS last_at FROM anchors GROUP BY stream) a LEFT JOIN (SELECT stream, count(DISTINCT ref_id) AS records FROM anchor_leaves WHERE ref_id <> 'undefined' GROUP BY stream) l ON l.stream = a.stream").all(),
+    env.DB.prepare("SELECT min(at) AS first_at, max(at) AS last_at, count(*) AS batches FROM anchors").first(),
   ]);
   const health = chainHealthOf(hb, Date.now());
   const counts = validatorCounts({ evm, uny });
+  const streams = stats.results.map((s) => ({ stream: s.stream, label: STREAM_LABEL[s.stream] || s.stream, chain: chainOf(s.stream), batches: s.batches, records: s.records, last_block: s.last_block, last_at: s.last_at }));
+  const sum = (list, k) => list.reduce((a, r) => a + (Number(r[k]) || 0), 0);
+  const onRecordChain = streams.filter((s) => s.chain === "Record chain"), onUny = streams.filter((s) => s.chain === "UnyKorn Chain");
   const res = json({
     chain,
     validators: counts,
     nodes: buildNodes({ evm, uny }),
     regions: REGIONS,
+    // The record layer, first: what is anchored, how often, and where it is checkpointed.
+    records: {
+      record_chain: { records: sum(onRecordChain, "records"), batches: sum(onRecordChain, "batches") },
+      uny: { records: sum(onUny, "records"), batches: sum(onUny, "batches") },
+      batches_total: span ? span.batches : sum(streams, "batches"),
+      first_batch_at: span ? span.first_at : null,
+      last_batch_at: span ? span.last_at : null,
+      streams,
+      cadence: "every 15 minutes when there is something new; once a day to Base",
+    },
     batches: batches.results,
     record_chain: { ok: health.ok, reason: health.reason, height: health.height ?? null, reported_at: hb && hb.value ? hb.value.at : null, chain_id: 37332, consensus: "QBFT", validators: counts.evm.validators, validators_source: counts.evm.source, validator_set: evm.ok ? evm.set : null, evm_head: evm.ok ? evm.head : null, evm_window: evm.ok ? evm.window : null, evm_reason: evm.ok ? null : evm.reason, registry: (record.results[0] || {}).contract || null, batches: record.results },
     checkpoints: checkpoints.results,
@@ -315,7 +347,10 @@ export default {
     if (url.pathname === "/api/uny" && request.method === "POST") {
       try { return await unyGateway(request); } catch { return json({ error: "UnyKorn Chain did not answer" }, 502, 0); }
     }
-    if (url.pathname === "/api/uny" && request.method === "OPTIONS") {
+    if (url.pathname === "/api/evm" && request.method === "POST") {
+      try { return await evmGateway(request, env); } catch { return json({ error: "the EVM record chain did not answer" }, 502, 0); }
+    }
+    if ((url.pathname === "/api/uny" || url.pathname === "/api/evm") && request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });
     }
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "read only" }, 405, 0);
