@@ -42,3 +42,5 @@
 @media (max-width:460px){.proofstrip{grid-template-columns:1fr}.pitem{border-right:0;border-bottom:1px solid var(--line)}.pitem:last-child{border-bottom:0}}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hcta .btn:not(.ghost){color:#0b1018}}
 :root[data-theme="dark"] .hcta .btn:not(.ghost){color:#0b1018}
+
+#prices{display:flex;flex-direction:column;gap:14px}.pricesh{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}#prices .mini{color:var(--muted)}
