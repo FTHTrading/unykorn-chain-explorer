@@ -62,9 +62,13 @@ export function evaluateCanary(x) {
   const c = x.checkpoint;
   if (!c) add("checkpoint", "Daily Base checkpoint", "red", "no checkpoint on file");
   else if (older(c.at, now, CHECKPOINT_MAX_MS)) add("checkpoint", "Daily Base checkpoint", "red", "last checkpoint " + c.at + " is more than 26 h old");
-  else if (c.base_read && c.calldata_ok === false) add("checkpoint", "Daily Base checkpoint", "red", "the Base transaction data does not match the published digest");
-  else add("checkpoint", "Daily Base checkpoint", "green", "written " + c.at + (c.base_read ? "; Base transaction data matches the digest" : "; Base not readable from the edge this time"));
+  else if (c.base_read && c.calldata_ok === false) add("checkpoint", "Daily Base checkpoint", "red", c.reason || "the Base transaction data does not match the published digest");
+  else if (c.base_read && c.calldata_ok === true) add("checkpoint", "Daily Base checkpoint", "green", "written " + c.at + "; the checkpoint wallet's mined Base transaction carries the digest");
+  else add("checkpoint", "Daily Base checkpoint", "grey", "written " + c.at + "; " + (c.reason || "Base not readable from the edge this time") + ", so the Base link is not confirmed");
 
+  // Overall: green only if every check is green. Red outranks grey; grey (unread) is never counted as green.
   const red = checks.some((k) => k.state === "red");
-  return { ok: !red, status: red ? "red" : "green", checks, checked_at: new Date(now).toISOString() };
+  const grey = !red && checks.some((k) => k.state !== "green");
+  const status = red ? "red" : grey ? "grey" : "green";
+  return { ok: status === "green", status, checks, checked_at: new Date(now).toISOString() };
 }

@@ -23,7 +23,7 @@
   <header class="hero">
     <span class="eyebrow">UnyKorn record verifier</span>
     <h1>Check a UnyKorn record</h1>
-    <p class="lede">Check that a UnyKorn record exists, unchanged, on two chains and on Base. Enter a receipt id or pick a sample: your browser rebuilds the fingerprint, walks the Merkle path to each chain's batch, follows the batches to the daily Base checkpoint and can read that checkpoint from Base itself.</p>
+    <p class="lede">Check that a UnyKorn record exists, unchanged, on two chains and on Base. Enter a receipt id or pick a sample: your browser rebuilds the fingerprint, walks the Merkle path to each chain's batch, reads the batch root from UnyKorn Chain Beta through its public read gateway, follows the batches to the daily Base checkpoint and reads that checkpoint from Base itself. The record chain has no public node yet, so its step is shown as checked by our server. The result says Verified only when every check ran and passed; otherwise it says what was not checked.</p>
     <p class="note" id="healthReason"></p>
   </header>
 
@@ -94,7 +94,7 @@
 
   <section class="block" id="checkpointList">
     <div class="row spread"><h2>Daily checkpoints on Base</h2><span class="note mono" id="cpWallet"></span></div>
-    <p class="note">Each checkpoint is one zero-value transaction on Base whose data is <span class="mono">UNYKORN1</span>, then the keccak-256 hash of the summary shown with it, then the record chain block number. "Check on Base" reads the transaction from a public Base node in your browser and compares it with the hash your browser computes from the summary.</p>
+    <p class="note">Each checkpoint is one zero-value transaction on Base whose data is <span class="mono">UNYKORN1</span>, then the keccak-256 hash of the summary shown with it, then the record chain block number. "Check on Base" reads the transaction from a public Base node in your browser and compares it with the hash your browser computes from the summary; it must be a mined transaction sent by the UnyKorn checkpoint wallet <span class="mono">0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B</span> to itself.</p>
     <div class="list" id="checkpoints"><div class="empty">Checkpoints appear here after the daily run.</div></div>
   </section>
 

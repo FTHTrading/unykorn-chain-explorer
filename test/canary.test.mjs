@@ -82,7 +82,9 @@ test("Base checkpoint older than 26 hours, or calldata that does not match its d
   const bad = green(); bad.checkpoint.calldata_ok = false;
   assert.equal(by(evaluateCanary(bad)).checkpoint.state, "red");
   const unread = green(); unread.checkpoint.base_read = false; unread.checkpoint.calldata_ok = null;
-  assert.equal(by(evaluateCanary(unread)).checkpoint.state, "green", "fresh checkpoint; Base not readable from the edge this time is not a failure of the record");
+  // Changed in the T8 review (I-1): an unread Base link is grey, never green, and keeps the canary from reading ok.
+  assert.equal(by(evaluateCanary(unread)).checkpoint.state, "grey", "fresh checkpoint, Base not read: not confirmed, so not green");
+  assert.equal(evaluateCanary(unread).ok, false);
   const none = green(); none.checkpoint = null;
   assert.equal(by(evaluateCanary(none)).checkpoint.state, "red");
 });

@@ -120,13 +120,39 @@ async function unyStatus() {
 }
 
 // Public read-only JSON-RPC gateway to UnyKorn Chain Beta (allowlisted methods only).
+// Request bodies are capped at 16 KiB before they are read (Content-Length first, then a streamed count), and the
+// origin's own error text is never relayed: a non-2xx or non-JSON answer becomes one fixed JSON error.
+const UNY_BODY_MAX = 16 * 1024;
+const GATEWAY_ERROR = { jsonrpc: "2.0", id: null, error: { code: -32000, message: "UnyKorn Chain did not answer" } };
+async function readCapped(request, max) {
+  const len = request.headers.get("content-length");
+  if (len != null && (!/^\d+$/.test(len) || Number(len) > max)) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const parts = []; let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { try { await reader.cancel(); } catch { /* already closed */ } return null; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size); let o = 0;
+  for (const p of parts) { all.set(p, o); o += p.byteLength; }
+  return new TextDecoder().decode(all);
+}
 async function unyGateway(request) {
+  const text = await readCapped(request, UNY_BODY_MAX);
+  if (text == null) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "request body over 16 KiB" } }, 413, 0);
   let body;
-  try { body = JSON.parse(await request.text()); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }, 400, 0); }
+  try { body = JSON.parse(text); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } }, 400, 0); }
   const ok = screen(body);
   if (!ok.ok) return json({ jsonrpc: "2.0", id: null, error: { code: -32601, message: ok.error } }, 403, 0);
   const r = await fetch(UNY_ORIGIN, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) });
-  return new Response(await r.text(), { status: r.status, headers: { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" } });
+  let out = null;
+  if (r.ok) { try { out = JSON.parse(await r.text()); } catch { out = null; } }
+  if (out == null || typeof out !== "object") return json(GATEWAY_ERROR, 502, 0);
+  return new Response(JSON.stringify(out), { status: 200, headers: { "content-type": "application/json", "cache-control": "no-store", "access-control-allow-origin": "*" } });
 }
 
 // Ecosystem listings (npm, MCP Registry, Smithery, Coinbase Bazaar, x402scan, 8004scan). Cached 1 hour at the edge.
@@ -337,9 +363,13 @@ async function railLag(env) {
 async function agentLag(env) {
   try {
     const html = await (await fetch(RAIL_ORIGIN + "/agents", { signal: AbortSignal.timeout(8000), headers: { "user-agent": "unykorn-site/1" } })).text();
-    const names = [...new Set([...html.matchAll(/href="\/agents\/([a-z0-9-]+)"/g)].map((m) => m[1]))].filter((n) => !["desk", "pick"].includes(n)).slice(0, 40);
+    // Every live agent is counted (no cutoff); cards are read 8 at a time to bound concurrent upstream calls.
+    const names = [...new Set([...html.matchAll(/href="\/agents\/([a-z0-9-]+)"/g)].map((m) => m[1]))].filter((n) => !["desk", "pick"].includes(n));
     if (!names.length) return null;
-    const refs = await Promise.all(names.map(async (n) => { const card = await getJson(RAIL_ORIGIN + "/agents/" + n + "/registration.json"); return n + "@" + (await sha256Hex(canonical(card))).slice(0, 16); }));
+    const refs = [];
+    for (let i = 0; i < names.length; i += 8) {
+      refs.push(...(await Promise.all(names.slice(i, i + 8).map(async (n) => { const card = await getJson(RAIL_ORIGIN + "/agents/" + n + "/registration.json"); return n + "@" + (await sha256Hex(canonical(card))).slice(0, 16); }))));
+    }
     const found = await inSet(env, "agents", refs);
     const missing = [];
     for (const ref of refs.filter((r) => !found.has(r))) {
@@ -356,19 +386,43 @@ async function agentLag(env) {
 async function checkpointState(env) {
   const c = await env.DB.prepare("SELECT block, digest, summary, base_tx, at FROM checkpoints ORDER BY block DESC LIMIT 1").first();
   if (!c) return null;
-  const out = { at: c.at, block: c.block, base_tx: c.base_tx, base_read: false, calldata_ok: null };
-  if (checkpointDigest(c.summary) !== c.digest) { out.base_read = true; out.calldata_ok = false; return out; }
+  const out = { at: c.at, block: c.block, base_tx: c.base_tx, base_read: false, calldata_ok: null, reason: null };
+  if (checkpointDigest(c.summary) !== c.digest) { out.base_read = true; out.calldata_ok = false; out.reason = "the published summary does not hash to its digest"; return out; }
+  let j;
   try {
-    const j = await getJson(BASE_RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionByHash", params: [c.base_tx] }) });
-    if (j && j.result) { const d = decodeCheckpointCalldata(j.result.input); out.base_read = true; out.calldata_ok = d.ok && d.digest === c.digest && d.block === c.block; }
-  } catch { /* Base not readable this time: grey, not proof */ }
-  return out;
+    j = await getJson(BASE_RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionByHash", params: [c.base_tx] }) });
+  } catch { out.reason = "Base not readable from the edge this time"; return out; } // grey, not proof
+  const t = j && j.result;
+  out.base_read = true;
+  const fail = (reason) => ({ ...out, calldata_ok: false, reason });
+  if (!t || typeof t !== "object") return fail("Base did not return the checkpoint transaction");
+  if (t.blockNumber == null) return { ...out, base_read: false, reason: "the checkpoint transaction is not in a mined Base block yet" };
+  if (typeof t.from !== "string" || t.from.toLowerCase() !== CHECKPOINT_WALLET) return fail("the Base transaction was not sent by the checkpoint wallet");
+  if (typeof t.to !== "string" || t.to.toLowerCase() !== CHECKPOINT_WALLET) return fail("the Base transaction was not sent to the checkpoint wallet itself");
+  const d = decodeCheckpointCalldata(t.input);
+  if (!(d.ok && d.digest === c.digest && d.block === c.block)) return fail("the Base transaction data does not match the published digest");
+  return { ...out, calldata_ok: true };
 }
+const CHECKPOINT_WALLET = "0x1615aa2a098f1ccdfeeb1b75e3b60960f20eb75b";
+// One gathering pass at a time per isolate: concurrent cache misses wait on the same promise. Green answers are cached
+// 2 minutes; red/grey answers 30 seconds, so a failing upstream is not hammered but recovery shows quickly.
+let canaryInFlight = null;
 async function canary(env, ctx) {
   const cache = caches.default;
   const key = new Request("https://chain.unykorn.ai/api/canary-cache-v1");
   const hit = await cache.match(key);
   if (hit) return hit;
+  if (!canaryInFlight) {
+    canaryInFlight = gatherCanary(env, ctx).then(async (result) => {
+      const res = json(result, result.ok ? 200 : 503, result.ok ? 120 : 30);
+      await cache.put(key, res.clone()).catch(() => {});
+      return result;
+    }).finally(() => { canaryInFlight = null; });
+  }
+  const result = await canaryInFlight;
+  return json(result, result.ok ? 200 : 503, result.ok ? 120 : 30);
+}
+async function gatherCanary(env, ctx) {
   const [net, hb, stats, rail, agents, checkpoint] = await Promise.all([
     network(env, ctx).then((r) => r.json()).catch(() => null),
     kv(env, "chain_heartbeat"),
@@ -386,16 +440,14 @@ async function canary(env, ctx) {
     validators: net ? countCheck(net.nodes, net.validators) : null,
     checkpoint,
   });
-  const res = json(result, result.ok ? 200 : 503, 120);
-  ctx.waitUntil(cache.put(key, res.clone()));
-  return res;
+  return result;
 }
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/uny" && request.method === "POST") {
-      try { return await unyGateway(request); } catch { return json({ error: "UnyKorn Chain did not answer" }, 502, 0); }
+      try { return await unyGateway(request); } catch { return json(GATEWAY_ERROR, 502, 0); }
     }
     if (url.pathname === "/api/uny" && request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "POST", "access-control-allow-headers": "content-type", "access-control-max-age": "86400" } });

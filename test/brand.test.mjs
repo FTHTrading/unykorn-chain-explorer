@@ -18,6 +18,8 @@ export const CANONICAL = {
   "apple-touch-icon.png": "b6a38613d1671b16965dc944f153838eacaff665ab134494ac1aa24d56481995", // png/mark-color-128.png
   "og-mark.png": "2f64aa78180b39df3a8d6d62b63a096bc426f5e9bc6907bbdadd81d5028beed2", // png/mark-color-256.png
 };
+// sha256 of svg/mark-color-flat.svg in the canonical set (computed 2026-10-25).
+const MARK_SVG_SHA256 = "8c97ea7d44f2a26662b6f3f838fff897d6c65022889ce65db5767d3c6c4f0bd0";
 const CANON_DIR = "C:/Users/Kevan/OneDrive - FTH Trading/Pictures/08_Logos_And_Brand_Marks/00_CANONICAL_GateMark";
 
 test("the served header mark and icons are the canonical Gate Mark files, byte for byte", () => {
@@ -26,7 +28,14 @@ test("the served header mark and icons are the canonical Gate Mark files, byte f
   // Git stores brand files byte for byte (the previously served mark differed from its source only by CRLF).
   assert.match(readFileSync(join(ROOT, ".gitattributes"), "utf8"), /^\*\.png binary$/m);
   // The chevron-only files are not the logo: none may be served.
-  for (const f of ["mark.svg", "favicon.svg", "favicon-32.png"]) assert.equal(existsSync(join(PUBLIC, f)), false, f);
+  assert.equal(existsSync(join(PUBLIC, "favicon-32.png")), false, "favicon-32.png");
+  // Changed in the T8 review (M-5): /mark.svg and /favicon.svg stay served for hotlinks, as the official ring + chevron
+  // vector svg/mark-color-flat.svg byte for byte (never the chevron-only favicon files).
+  for (const f of ["mark.svg", "favicon.svg"]) {
+    assert.equal(sha(readFileSync(join(PUBLIC, f))), MARK_SVG_SHA256, f);
+    if (existsSync(CANON_DIR)) assert.deepEqual(readFileSync(join(PUBLIC, f)), readFileSync(join(CANON_DIR, "svg/mark-color-flat.svg")), f);
+  }
+  assert.doesNotMatch(readFileSync(join(PUBLIC, "mark.svg"), "utf8"), /chevron-mono|mark-favicon/);
 });
 
 test("every page: canonical favicon + touch icon + og image, and the header mark carries alt \"UnyKorn Gate Mark\" and a 2x source", () => {
