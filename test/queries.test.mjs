@@ -35,3 +35,27 @@ test("no EVM batch or a malformed contract falls back to v1, never to arbitrary 
   assert.deepEqual(registryOf({ contract: "unykorn_beta" }), { registry: LEGACY_REGISTRY, previous: [] });
   assert.deepEqual(registryOf({ contract: "<script>" }), { registry: LEGACY_REGISTRY, previous: [] });
 });
+
+// ---- T8: link a record chain batch to the first Base checkpoint that covers it; batch refs for desk records ----
+import { coveringCheckpoint, batchRef } from "../src/queries.js";
+const cp = (block, rail, desk) => ({ block, digest: "0x" + "ab".repeat(32), summary: JSON.stringify({ block, streams: { rail: { seq: rail, root: "0x" + "11".repeat(32) }, desk: { seq: desk, root: "0x" + "22".repeat(32) }, agents: { seq: 1, root: "0x" + "33".repeat(32) } } }), base_tx: "0x" + "cd".repeat(32), base_block: 1, at: "2026-10-25T06:05:25Z" });
+
+test("coveringCheckpoint picks the earliest checkpoint whose stream seq reaches the batch", () => {
+  const list = [cp(643051, 31, 42), cp(599843, 30, 40), cp(4041, 6, 4)];
+  assert.equal(coveringCheckpoint(list, "rail", 3).block, 4041);
+  assert.equal(coveringCheckpoint(list, "rail", 7).block, 599843);
+  assert.equal(coveringCheckpoint(list, "rail", 31).block, 643051);
+  assert.equal(coveringCheckpoint(list, "rail", 32), null, "newer than the latest checkpoint");
+  assert.equal(coveringCheckpoint(list, "desk", 41).block, 643051);
+  assert.equal(coveringCheckpoint(list, "uny:rail", 3), null, "UnyKorn Chain streams are not in the Base summary");
+  assert.equal(coveringCheckpoint([{ ...cp(1, 1, 1), summary: "not json" }], "rail", 1), null);
+});
+
+test("batchRef parses batch:<stream>:<seq> for the three record chain streams only", () => {
+  assert.deepEqual(batchRef("batch:desk:42"), { stream: "desk", seq: 42 });
+  assert.deepEqual(batchRef("batch:rail:3"), { stream: "rail", seq: 3 });
+  assert.equal(batchRef("batch:uny:desk:1"), null);
+  assert.equal(batchRef("batch:desk:0"), null);
+  assert.equal(batchRef("batch:desk:x"), null);
+  assert.equal(batchRef("g402-22fd3c6e1963d1e5"), null);
+});

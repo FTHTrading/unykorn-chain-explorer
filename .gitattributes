@@ -1,0 +1,3 @@
+# Brand files are served byte-for-byte as the canonical Gate Mark set (T8); never convert line endings.
+*.svg -text
+*.png binary

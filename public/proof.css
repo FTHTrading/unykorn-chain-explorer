@@ -1,0 +1,45 @@
+/* proof.unykorn.org verifier (T8). Uses the tokens in app.css, so light and dark follow the theme. */
+#ref{max-width:none;flex:1 1 320px;min-width:0}
+.samples{gap:8px}
+.samples .btn{padding:7px 14px}
+.linkbtn{font:inherit;font-size:var(--fs-s);font-weight:600;color:var(--volt);background:none;border:0;padding:0;cursor:pointer}
+.linkbtn:hover{text-decoration:underline}
+.result{gap:12px}
+.result h4{margin:0;font-family:var(--display);font-size:15px}
+ul.checks{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+ul.checks li{padding-left:24px;position:relative;color:var(--ink2);overflow-wrap:anywhere}
+ul.checks li::before{position:absolute;left:0;top:0;font-weight:700}
+ul.checks li.ok::before{content:"✓";color:var(--ok)}
+ul.checks li.bad::before{content:"✗";color:var(--bad)}
+ul.checks li.info::before{content:"i";color:var(--muted);font-family:var(--mono)}
+ol.mpath{margin:6px 0 0;padding-left:20px;font-size:11.5px;color:var(--ink2);display:flex;flex-direction:column;gap:3px;overflow-wrap:anywhere;word-break:break-all}
+.sigbox{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.sigbox textarea{font-family:var(--mono);font-size:12px;min-height:90px;width:100%}
+.verify p.ok,.verify span.ok,.result p.ok{color:var(--ok);font-weight:600}
+.verify p.bad,.verify span.bad,.result p.bad{color:var(--bad);font-weight:600}
+.card .ok{color:var(--ok)} .card .bad{color:var(--bad)}
+/* Pipeline diagram */
+.pipe{gap:14px}
+.pipesvg{width:100%;height:auto;max-height:190px}
+.pipe-node rect{fill:var(--glass-hi);stroke:var(--orange);stroke-width:1.5}
+.pipe-optional rect{stroke:var(--muted);stroke-dasharray:5 4}
+.pipe-node .pt{fill:var(--ink);font-family:var(--display);font-weight:800;font-size:17px}
+.pipe-node .ps{fill:var(--muted);font-family:var(--mono);font-size:12px}
+.pipe-line{stroke:var(--orange);stroke-width:2;fill:none}
+.pipe-dash{stroke:var(--muted);stroke-dasharray:6 5}
+.pipe-arrow{fill:var(--orange)}
+.pipelist{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--ink2);font-size:var(--fs-s)}
+.pipelist .pill{margin-right:4px}
+@media (max-width:640px){.pipesvg{display:none}}
+/* Canary */
+.tile.canary-red{border-color:var(--bad)}
+.tile.canary-grey{opacity:.85}
+/* Print: the certificate only */
+@media print{
+  :root{--glass:#fff;--glass-hi:#fff;--page-grad:#fff;--ink:#000;--ink2:#111;--muted:#444}
+  body{background:#fff}
+  .topbar,.hero,.block:not(#verify),footer.foot,#verifyForm>h2,#verifyForm>.row,.noprint,.sigbox textarea,.sigbox button,.themebtn{display:none!important}
+  .card{box-shadow:none;border:1px solid #999;backdrop-filter:none}
+  details{display:block} details>*{display:block}
+  #certificate::before{content:"UnyKorn record check · proof.unykorn.org";font-family:var(--display);font-weight:800;font-size:16px}
+}

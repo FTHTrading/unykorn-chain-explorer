@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>UnyKorn Chain · Network explorer</title>
 <meta name="description" content="Live explorer for UnyKorn Chain Beta: blocks, finality, validators, record batches and daily checkpoints on Base, read live from the network.">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:image" content="https://chain.unykorn.ai/og-mark.png">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/site.css">
@@ -14,7 +16,7 @@
 <body>
 <div class="wrap">
   <div class="topbar glass">
-    <a class="brand" href="/"><img src="/mark.svg" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
+    <a class="brand" href="/"><img src="/mark.png" srcset="/mark.png 1x, /mark@2x.png 2x" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
     <nav class="links mainnav" aria-label="Main"><a href="/#products">Products</a><a href="/network" aria-current="page">Proof</a><a href="/investors">Investors</a><a href="/developers">Developers</a><a href="/#contact">Contact</a></nav>
     <span id="netPill" class="pill st-BUILD">Connecting…</span>
   </div>
@@ -67,11 +69,12 @@
     <div class="nhead"><h2>UNY authorities</h2><span class="mini">blocks in the latest window</span></div>
     <div class="table-wrap">
       <table class="ntable">
-        <thead><tr><th>Authority</th><th>Account</th><th>Node</th><th class="r">Blocks produced</th><th>Last block</th></tr></thead>
+        <thead><tr><th>Authority</th><th>Account</th><th>Node</th><th>Pairing</th><th class="r">Blocks produced</th><th>Last block</th></tr></thead>
         <tbody id="valRows"></tbody>
       </table>
     </div>
-    <p class="note">Aura authorities and their session accounts are read live from the chain. The account of each Oracle authority is its Aura key; the AWS Virginia authority registered a separate account and is matched by it. Oracle authorities are paired to Oracle nodes 1 to 4 in Aura order; which Oracle process holds which key is not visible from outside the host.</p>
+    <p class="note mono" id="valCount"></p>
+    <p class="note">Aura authorities and their session accounts are read live from the chain. Each account is matched to its node by account, and each match was checked on 25 October 2026 two ways: the node's own key store holds the same Aura and GRANDPA public keys, and the chain's session record for that account returns the same pair. Oracle nodes 1 to 4 are four validator processes on one Oracle Cloud host; each AWS node is its own instance. An account the registry cannot match is shown as unverified, never guessed.</p>
   </section>
 
   <section class="block ncard" id="nodes">

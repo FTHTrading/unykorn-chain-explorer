@@ -52,6 +52,6 @@ test("investor site carries the not-an-offer statement and the company name", ()
   const html = readFileSync(join(PUBLIC, "site.html"), "utf8");
   assert.match(html, /not an offer to sell, or a solicitation of an offer to buy, any security or token/);
   assert.match(html, /UnyKorn LLC, Wyoming/);
-  assert.match(html, /mark\.svg/);
+  assert.match(html, /mark\.png/);
   assert.doesNotMatch(html, /https?:\/\/fonts\.googleapis/);
 });

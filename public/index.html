@@ -3,26 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>UnyKorn Chain</title>
-<meta name="description" content="UnyKorn LLC's chain of record: fingerprints of every Genesis402 payment receipt, agent ID card and desk record, checkpointed daily on Base.">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>UnyKorn Proof</title>
+<meta name="description" content="Check that a UnyKorn record exists, unchanged, on two chains and on Base. Receipts, agent records and desk record batches, checked in your browser.">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:image" content="https://proof.unykorn.org/og-mark.png">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/proof.css">
 </head>
 <body>
 <div class="wrap">
   <div class="topbar glass">
-    <a class="brand" href="/"><img src="/mark.svg" alt="" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span><span class="prod">Chain</span></a>
+    <a class="brand" href="/"><img src="/mark.png" srcset="/mark.png 1x, /mark@2x.png 2x" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span><span class="prod">Proof</span></a>
     <nav class="links mainnav" aria-label="Main"><a href="https://chain.unykorn.ai/#products">Products</a><a href="https://chain.unykorn.ai/network">Proof</a><a href="https://chain.unykorn.ai/investors">Investors</a><a href="https://chain.unykorn.ai/developers">Developers</a><a href="https://chain.unykorn.ai/#contact">Contact</a></nav>
     <span class="row"><span id="healthPill"></span><span class="note mono" id="height"></span></span>
   </div>
 
   <header class="hero">
-    <span class="eyebrow">Chain of record · chainId 37332</span>
-    <h1>UnyKorn Chain</h1>
-    <p class="lede">UnyKorn LLC's record of its own activity. Every payment receipt from the Genesis402 rail, every agent ID card and every internal desk record is fingerprinted and written every 15 minutes to two chains: UnyKorn Chain, our own network built in Rust, and the record chain. Once a day, a fingerprint of the whole chain is written to Base, a public blockchain, so anyone can check that this record has not been changed since.</p>
+    <span class="eyebrow">UnyKorn record verifier</span>
+    <h1>Check a UnyKorn record</h1>
+    <p class="lede">Check that a UnyKorn record exists, unchanged, on two chains and on Base. Enter a receipt id or pick a sample: your browser rebuilds the fingerprint, walks the Merkle path to each chain's batch, follows the batches to the daily Base checkpoint and can read that checkpoint from Base itself.</p>
     <p class="note" id="healthReason"></p>
   </header>
+
+  <section class="block" id="verify">
+    <form class="card" id="verifyForm" novalidate>
+      <h2>Verify a receipt, agent record or desk batch</h2>
+      <div class="row"><label for="ref" class="sr">Record id</label><input id="ref" type="text" placeholder="Receipt id, agent record id or batch:desk:42" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Verify</button></div>
+      <div class="row samples" aria-label="Samples">
+        <span class="note">Samples:</span>
+        <button type="button" class="btn ghost" data-sample="g402-22fd3c6e1963d1e5">Paid x402 sanctions screen</button>
+        <button type="button" class="btn ghost" data-sample="genesis402@c542aab70c877c9d">Agent record</button>
+        <button type="button" class="btn ghost" data-sample="desk" id="deskSample">Desk record batch</button>
+      </div>
+      <div id="verifyOut" class="verify" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <section class="block" id="pipeline">
+    <h2>How a record travels</h2>
+    <div class="card pipe">
+      <svg viewBox="0 0 960 150" role="img" aria-labelledby="pipeT pipeD" class="pipesvg">
+        <title id="pipeT">Record pipeline</title>
+        <desc id="pipeD">A signed receipt is anchored every 15 minutes on UnyKorn Chain and on the record chain, the record chain is checkpointed daily on Base, and a file can be timestamped on Bitcoin on request.</desc>
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="pipe-arrow"/></marker></defs>
+        <g class="pipe-node"><rect x="8" y="40" width="190" height="70" rx="14"/><text x="103" y="70" text-anchor="middle" class="pt">Signed receipt</text><text x="103" y="92" text-anchor="middle" class="ps">Ed25519, every paid call</text></g>
+        <g class="pipe-node"><rect x="258" y="8" width="210" height="58" rx="14"/><text x="363" y="33" text-anchor="middle" class="pt">UnyKorn Chain</text><text x="363" y="53" text-anchor="middle" class="ps">anchor every 15 min</text></g>
+        <g class="pipe-node"><rect x="258" y="84" width="210" height="58" rx="14"/><text x="363" y="109" text-anchor="middle" class="pt">Record chain</text><text x="363" y="129" text-anchor="middle" class="ps">anchor every 15 min</text></g>
+        <g class="pipe-node"><rect x="528" y="84" width="190" height="58" rx="14"/><text x="623" y="109" text-anchor="middle" class="pt">Base</text><text x="623" y="129" text-anchor="middle" class="ps">checkpoint once a day</text></g>
+        <g class="pipe-node pipe-optional"><rect x="778" y="84" width="174" height="58" rx="14"/><text x="865" y="109" text-anchor="middle" class="pt">Bitcoin</text><text x="865" y="129" text-anchor="middle" class="ps">timestamp on request</text></g>
+        <path d="M198,66 L256,40" class="pipe-line" marker-end="url(#ar)"/><path d="M198,86 L256,112" class="pipe-line" marker-end="url(#ar)"/>
+        <path d="M468,113 L526,113" class="pipe-line" marker-end="url(#ar)"/><path d="M718,113 L776,113" class="pipe-line pipe-dash" marker-end="url(#ar)"/>
+      </svg>
+      <ul class="pipelist">
+        <li><b>Signed receipt</b> <span class="pill st-OK">Running</span> The rail signs each paid call's receipt with its published Ed25519 key.</li>
+        <li><b>UnyKorn Chain</b> <span class="pill st-OK">Running</span> Our own Rust network: batches are final within seconds (GRANDPA), so a record is settled fast.</li>
+        <li><b>Record chain</b> <span class="pill st-OK">Running</span> An EVM chain whose batch hash chain is what the daily Base checkpoint covers; they run different software, so a fault in one does not change the other.</li>
+        <li><b>Base</b> <span class="pill st-OK">Running</span> A public network UnyKorn does not run: once a day the record chain's state is fingerprinted there, so changing history would break a public link.</li>
+        <li><b>Bitcoin</b> <span class="pill st-BUILD">On request</span> Files can be timestamped on Bitcoin with OpenTimestamps when asked; this step is not automatic.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block" id="types">
+    <h2>Receipts worth checking first</h2>
+    <p class="note">The paid checks where a provable result matters most. Each links to the service in the Genesis402 catalog and, where one exists, to a recent receipt you can verify here.</p>
+    <div class="tiles" id="typeTiles">
+      <div class="tile"><span class="name">Sanctions screen</span><span class="note">Screen a wallet or name against public sanctions lists.</span><span class="row"><a href="https://twin.unykorn.org/catalog#screen-sanctions" rel="noopener">Service</a><button type="button" class="linkbtn" data-sample="g402-22fd3c6e1963d1e5">Verify a receipt</button></span></div>
+      <div class="tile"><span class="name">Token brief</span><span class="note">Contract facts and risk signals for a token.</span><span class="row"><a href="https://twin.unykorn.org/catalog#token-brief" rel="noopener">Service</a><button type="button" class="linkbtn" data-sample="g402-067aa5bf3d6dcdb2">Verify a receipt (UnyKorn test)</button></span></div>
+      <div class="tile"><span class="name">SEC financials</span><span class="note">Reported figures from SEC filings for a company.</span><span class="row"><a href="https://twin.unykorn.org/catalog#sec-financials" rel="noopener">Service</a><button type="button" class="linkbtn" data-sample="g402-abfa8a631fc7b1fd">Verify a receipt</button></span></div>
+      <div class="tile"><span class="name">Prove / timestamp</span><span class="note">Record that a document's fingerprint existed at a time.</span><span class="row"><a href="https://twin.unykorn.org/catalog#prove" rel="noopener">Service</a><button type="button" class="linkbtn" data-sample="g402-0314e15de73519dd">Verify a receipt (UnyKorn test)</button></span></div>
+    </div>
+  </section>
+
+  <section class="block" id="status">
+    <div class="row spread"><h2>Record health</h2><span id="canaryPill" class="pill st-BUILD">Checking…</span></div>
+    <div class="tiles" id="canary"><div class="empty">Reading the streams, validators and checkpoint…</div></div>
+  </section>
 
   <section class="block">
     <h2>What is recorded</h2>
@@ -34,18 +92,9 @@
     <p>Record service: $300 per month per deal room, unlimited documents (<a href="https://buy.stripe.com/dRmbJ27Y3g9Ag4V7yG9AA0G" rel="noopener">open a deal room</a>). Counterparty report: $250 (<a href="https://buy.stripe.com/28E8wQbaf6z04mdcT09AA0K" rel="noopener">order one</a>). Verdict API: $0.02 per call, your first call free. Flat fees, billed by UnyKorn LLC through Stripe; never a share of money moved.</p>
   </section>
 
-  <section class="block">
-    <form class="card" id="verifyForm" novalidate>
-      <h2>Verify a payment receipt or agent ID</h2>
-      <p class="note">Enter a Genesis402 receipt id (it comes back with every paid call) or an agent card id. Your browser rebuilds the batch fingerprint from its parts and compares it with the one written to UnyKorn Chain.</p>
-      <div class="row"><label for="ref" class="sr">Receipt id</label><input id="ref" type="text" placeholder="g402-22fd3c6e1963d1e5" autocomplete="off" spellcheck="false"><button class="btn" type="submit">Verify</button></div>
-      <div id="verifyOut" class="verify" aria-live="polite"></div>
-    </form>
-  </section>
-
-  <section class="block">
+  <section class="block" id="checkpointList">
     <div class="row spread"><h2>Daily checkpoints on Base</h2><span class="note mono" id="cpWallet"></span></div>
-    <p class="note">Each checkpoint is one zero-value transaction on Base whose data is <span class="mono">UNYKORN1</span> followed by the keccak-256 hash of the summary shown below it, then the UnyKorn Chain block number. To check one: hash the summary text exactly as shown and compare it with the transaction data on Base.</p>
+    <p class="note">Each checkpoint is one zero-value transaction on Base whose data is <span class="mono">UNYKORN1</span>, then the keccak-256 hash of the summary shown with it, then the record chain block number. "Check on Base" reads the transaction from a public Base node in your browser and compares it with the hash your browser computes from the summary.</p>
     <div class="list" id="checkpoints"><div class="empty">Checkpoints appear here after the daily run.</div></div>
   </section>
 
@@ -58,10 +107,10 @@
   </section>
 
   <footer class="foot">
-    UnyKorn LLC, Wyoming. Fingerprints only: no message text, names, wallet addresses or amounts are published here.
+    UnyKorn LLC, Wyoming. The chains hold fingerprints only: no message text, names or wallet addresses. Receipt details shown after a lookup come from the rail's public receipt, without the payer's address.
     Payments run on the <a href="https://genesis402.com">Genesis402</a> rail. Not financial, legal or tax advice.<br>UnyKorn LLC · 5655 Peachtree Pkwy, Norcross, GA 30092 · <a href="mailto:kevan@unykorn.org">kevan@unykorn.org</a> · <a href="tel:+14706007111">+1 470-600-7111</a>
   </footer>
 </div>
-<script src="/app.js"></script>
+<script type="module" src="/app.js"></script>
 </body>
 </html>

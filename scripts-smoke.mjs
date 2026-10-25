@@ -8,8 +8,19 @@ for (const host of ["https://chain.unykorn.ai", "https://proof.unykorn.org"]) {
   ok(`${host} page 200`, r.status === 200, r.status);
   ok(`${host} CSP header`, (r.headers.get("content-security-policy") || "").includes("default-src 'self'"));
   ok(`${host} no Google fonts`, !/fonts\.googleapis/.test(text));
-  ok(`${host} brand mark`, /mark\.svg/.test(text));
+  ok(`${host} brand mark`, /mark\.png/.test(text) && /alt="UnyKorn Gate Mark"/.test(text));
+  // T8: the served header mark is the canonical Gate Mark, byte for byte (png/mark-color-128.png, ring + chevron).
+  const svg = new Uint8Array(await (await fetch(host + "/mark.png")).arrayBuffer());
+  const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-256", svg))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  ok(`${host} mark.png is the canonical Gate Mark`, hex === "b6a38613d1671b16965dc944f153838eacaff665ab134494ac1aa24d56481995", hex);
 }
+const proofPage = await get("https://proof.unykorn.org/");
+ok("proof page says what it does", /Check that a UnyKorn record exists, unchanged, on two chains and on Base/.test(proofPage.text));
+const can = await fetch("https://proof.unykorn.org/api/canary").then(async (r) => ({ status: r.status, j: await r.json() }));
+ok("canary answers with every check", can.j && ["record_job", "uny_chain", "rail", "desk", "agents", "validators", "checkpoint"].every((k) => can.j.checks.some((c) => c.key === k)), JSON.stringify(can.j).slice(0, 200));
+ok("canary green", can.status === 200 && can.j.ok === true, JSON.stringify(can.j.checks && can.j.checks.filter((c) => c.state !== "green")));
+const vcp = JSON.parse((await get("https://proof.unykorn.org/api/verify?ref=g402-22fd3c6e1963d1e5")).text);
+ok("verify links the record chain batch to a Base checkpoint", vcp.records.some((r) => r.to_checkpoint && r.to_checkpoint.covered && r.to_checkpoint.chain.length >= 1), JSON.stringify(vcp.records.map((r) => r.to_checkpoint && r.to_checkpoint.covered)));
 const site = await get("https://chain.unykorn.ai/");
 ok("chain.unykorn.ai serves the new homepage", /Check any crypto wallet, offer or message before you send money/.test(site.text));
 const dev = await get("https://chain.unykorn.ai/developers");

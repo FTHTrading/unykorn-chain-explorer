@@ -68,7 +68,7 @@
   // UNY authorities table: one row per live Aura authority, joined to the node that holds its account.
   function renderAuthorities(c, nodes) {
     const vb = $("valRows"); vb.replaceChildren();
-    if (!c || !c.ok || !Array.isArray(c.authorities)) { const tr = el("tr"); const td = cell("Authorities could not be read.", "mini"); td.colSpan = 5; tr.append(td); vb.append(tr); return; }
+    if (!c || !c.ok || !Array.isArray(c.authorities)) { $("valCount").textContent = ""; const tr = el("tr"); const td = cell("Authorities could not be read.", "mini"); td.colSpan = 6; tr.append(td); vb.append(tr); return; }
     for (let i = 0; i < c.authorities.length; i++) {
       const mine = (c.blocks || []).filter((b) => b.validator === i + 1);
       const node = (nodes || []).find((n) => n.uny_index === i) || null;
@@ -76,11 +76,15 @@
       const n = el("td"); n.append(el("span", "vdot v" + (i + 1))); n.append(document.createTextNode("Authority " + (i + 1))); tr.append(n);
       const acct = node && node.uny_account ? node.uny_account : c.authorities[i];
       const a = cell(short(acct, 8, 6), "mono"); a.title = acct; tr.append(a);
-      tr.append(cell(node ? node.label + " · " + node.provider : "–"));
+      tr.append(cell(node ? node.label + " · " + node.provider : "Unregistered"));
+      const pv = node && node.uny_verified === true;
+      const pc = el("td"); const ps = el("span", "st " + (pv ? "fin" : "unk"), pv ? "Verified " + node.uny_pairing.as_of : "Unverified"); if (pv) ps.title = node.uny_pairing.evidence; pc.append(ps); tr.append(pc);
       tr.append(cell(num(mine.length), "r mono"));
       tr.append(cell(mine[0] ? "#" + num(mine[0].number) + " · " + ago(mine[0].time) : "–"));
       vb.append(tr);
     }
+    const live = c.authorities.length, rows = vb.children.length, unv = (nodes || []).filter((n) => n.uny_role === "validator" && n.uny_source === "live" && n.uny_verified !== true).length;
+    $("valCount").textContent = live + " live validators · " + rows + " rows shown · " + (unv ? unv + " unverified" : "all paired to a node");
   }
 
   // Nodes table grouped by region. Everything here comes from /api/network's nodes array.

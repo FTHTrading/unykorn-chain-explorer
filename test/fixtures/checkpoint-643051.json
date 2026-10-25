@@ -1,0 +1,10 @@
+{
+ "block": 643051,
+ "block_hash": "0xbc3d7e2099ade9731ddb9df70547786337d55ba4500e6d84d0db60fdf3f6bef7",
+ "digest": "0xa2cb84ddb147e6783dcf421ae567ac407ba8da4a14d054b5bfb454198817fc06",
+ "summary": "{\"chain\":\"UnyKorn Chain\",\"chainId\":37332,\"registry\":\"0xbd755333f1b6159bf48a930b61589ca5bc45318f\",\"block\":643051,\"blockHash\":\"0xbc3d7e2099ade9731ddb9df70547786337d55ba4500e6d84d0db60fdf3f6bef7\",\"streams\":{\"desk\":{\"seq\":42,\"root\":\"0x59240c6f8fc8751f80309b3f566745bc4a4bf3102c4a5f3c1f1a295b148dcdb6\"},\"rail\":{\"seq\":31,\"root\":\"0x92cc4c1dce96665d7cb5254d898afa05aa9391df60b749937ab1933469546d92\"},\"agents\":{\"seq\":1,\"root\":\"0x9ae8553f8e0c5e5382388a22834d8dbaeef1647edd04c3eb87b0062e563f9e5c\"}}}",
+ "base_tx": "0x48d004880750f1712cabc50fcff729aab0f4ba19286cc3569c196cd99c83c6af",
+ "base_block": 53059488,
+ "at": "2026-10-25T06:05:25.043Z",
+ "base_input": "0x554e594b4f524e31a2cb84ddb147e6783dcf421ae567ac407ba8da4a14d054b5bfb454198817fc06000000000009cfeb"
+}

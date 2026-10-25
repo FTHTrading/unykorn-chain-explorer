@@ -36,7 +36,7 @@ function page(title, desc, body) {
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">
 <script src="/theme.js"></script>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/site.css">
@@ -44,7 +44,7 @@ function page(title, desc, body) {
 <body>
 <div class="wrap">
   <div class="topbar glass">
-    <a class="brand" href="/"><img src="/mark.svg" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
+    <a class="brand" href="/"><img src="/mark.png" srcset="/mark.png 1x, /mark@2x.png 2x" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
     <nav class="links mainnav" aria-label="Main"><a href="/#products">Products</a><a href="/network">Proof</a><a href="/investors">Investors</a><a href="/developers">Developers</a><a href="/#contact">Contact</a></nav>
   </div>
   <article class="card prose">
@@ -63,8 +63,8 @@ writeFileSync("public/faq.html", page("UnyKorn · Investor FAQ", "Short, accurat
 const demo = readFileSync(join(pack, "demo-script.md"), "utf8");
 writeFileSync("public/demo.html", page("UnyKorn · 2-minute live demo", "Verify UnyKorn's live payment rail and chain records yourself in two minutes, with a browser and no account.", md(strip(demo)) + "\n" + DISCLAIMER));
 let one = readFileSync(join(pack, "one-pager.html"), "utf8");
-one = one.replace(/url\("fonts\//g, 'url("/fonts/').replace(/src="brand\/mark-color-flat\.svg"/g, 'src="/mark.svg"');
-if (!/<link rel="icon"/.test(one)) one = one.replace("</head>", '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n</head>');
+one = one.replace(/url\("fonts\//g, 'url("/fonts/').replace(/src="brand\/mark-color-flat\.svg"/g, 'src="/mark.png"');
+if (!/<link rel="icon"/.test(one)) one = one.replace("</head>", '<link rel="icon" href="/favicon.png" type="image/png" sizes="64x64">\n</head>');
 // The site CSP forbids inline styles: move the one-pager's <style> block to /investors.css.
 const css = (one.match(/<style[^>]*>([\s\S]*?)<\/style>/) || [])[1] || "";
 one = one.replace(/<style[^>]*>[\s\S]*?<\/style>/, '<link rel="stylesheet" href="/investors.css">');

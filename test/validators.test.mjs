@@ -67,7 +67,7 @@ test("every EVM address in the runbooks maps to exactly one node", () => {
   assert.equal(new Set(NODES.map((n) => n.evm_address)).size, 8);
   assert.deepEqual([...new Set(NODES.map((n) => n.provider))].sort(), [...PROVIDERS].sort());
   assert.equal(DOCUMENTED.evm_validators, 6);
-  assert.equal(DOCUMENTED.uny_validators, 5);
+  assert.equal(DOCUMENTED.uny_validators, 8);
   assert.equal(NODES.filter((n) => n.evm_role === "validator").length, 6);
 });
 
@@ -95,7 +95,7 @@ test("when the EVM RPC is unreachable every EVM status is unknown and roles fall
   const nodes = buildNodes({ evm: { ok: false }, uny: { ok: false } });
   assert.ok(nodes.every((n) => n.evm_status === "unknown" && n.uny_status === "unknown" && n.status === "unknown"));
   assert.equal(nodes.filter((n) => n.evm_role === "validator").length, 6);
-  assert.equal(nodes.filter((n) => n.uny_role === "validator").length, 5);
+  assert.equal(nodes.filter((n) => n.uny_role === "validator").length, 8);
   assert.ok(nodes.every((n) => n.evm_source === "documented" && n.uny_source === "documented"));
 });
 
@@ -132,4 +132,52 @@ test("the network page carries both chains, a Nodes table and the three regions"
   assert.match(html, /id="sVal"/); assert.match(html, /id="sEvmVal"/);
   for (const r of ["Oracle", "AWS Virginia", "AWS Ireland"]) assert.ok(html.includes(r), r);
   assert.match(html, /all operated by UnyKorn today/i);
+});
+
+// ---- T8 (2026-10-25): all eight UNY session validators paired to their hosts from evidence ----
+// Live read at UNY block 219767: 8 Aura authorities, 8 Session validators.
+const AURA8 = "0x20081ed8e5c844cb4e17df058a887027e605dacb4c86c8f21f8aadd94cea72697e9a53e91f2c35599d2e486930bd592b3d760e5bed1a405e5c1cb2a41040ec7d0f4a522c72429cd5b79d776fe27e76893bf7c1d2d4991a764887b9d59b86f1c86cbc7db8a8569dd3b2bf292ac572b9a08050df9e0c95b50ff5944e29b77e629965b05ba39e8c04c9f9c4d80090ce072a25f13ed323986ca244479582580f2efc708ebe448f02f78e989c2db7c02455bf8fcb3c7250c5cae5f8a617ba3b61ae477a4a76ba2b5ea77ca2b9cf89be08acb9830064dc5c682a527ba7fd167c19032568ae93b5674c3d6744f80a85bf3e928bb276c8db272fe515ba83352883f7a3ba3a";
+const SESSION8 = "0x20081ed8e5c844cb4e17df058a887027e605dacb4c86c8f21f8aadd94cea72697e9a53e91f2c35599d2e486930bd592b3d760e5bed1a405e5c1cb2a41040ec7d0f4a522c72429cd5b79d776fe27e76893bf7c1d2d4991a764887b9d59b86f1c86cbc7db8a8569dd3b2bf292ac572b9a08050df9e0c95b50ff5944e29b77e629965d4626de6140a61829c4b81266f918e6b16673e51829f47cebc36cb30ec8144360e131e48e901654c5af8eecf753fa8ae3fe132d031a8e467c136e2a83b6ed32a929b2c50efeda6a04b7792bd6d57326938eabbecbba632b2d132f7fa8f94251af67ebdb422522bd7aae56f7f58b4694511ca9f0da022e9b97c8f6e1b2c983f72";
+const { countCheck } = await import("../src/nodes.js");
+
+test("the three formerly unknown accounts are paired to use1b, euw1 and euw1b by keystore + Session::NextKeys", () => {
+  const by = Object.fromEntries(NODES.map((n) => [n.name, n]));
+  assert.equal(by["aws-euw1"].uny_account, "5CPACxA1t6RqzEMSFAyB78shEzNjjdgJBsMZ52XNdU8Tjy2V");
+  assert.equal(by["aws-use1b"].uny_account, "5FNvwj7T9mkdxsbSbi8eSBi6M6XHbeW8wBbedYaJZAdomkpy");
+  assert.equal(by["aws-euw1b"].uny_account, "5HduHasbdwpTNPbUcQDUQpNTsCa1LBToNvzRQnB4zywXqybu");
+  for (const n of NODES) {
+    assert.equal(n.uny_role, "validator", n.name);
+    assert.ok(n.uny_account && n.uny_pairing && n.uny_pairing.verified === true && n.uny_pairing.as_of === "2026-10-25", n.name);
+    assert.match(n.uny_pairing.aura_key, /^0x[0-9a-f]{64}$/, n.name);
+  }
+  assert.equal(new Set(NODES.map((n) => n.uny_account)).size, 8);
+  assert.equal(DOCUMENTED.uny_validators, 8);
+});
+
+test("live 8-validator set: every authority maps to a named, verified node; headline equals rows; nothing unverified", () => {
+  const aura = decodeKeyList(AURA8), session = decodeKeyList(SESSION8);
+  assert.equal(aura.length, 8); assert.equal(session.length, 8);
+  const nodes = buildNodes({ evm: { ok: false }, uny: { ok: true, aura, session, produced: { 5: 1, 6: 2, 7: 1 }, window: 12 } });
+  assert.equal(nodes.length, 8, "no unregistered rows");
+  const by = Object.fromEntries(nodes.map((n) => [n.name, n]));
+  assert.equal(by["aws-euw1"].uny_index, 5); assert.equal(by["aws-use1b"].uny_index, 6); assert.equal(by["aws-euw1b"].uny_index, 7);
+  assert.equal(by["aws-use1b"].uny_status, "proposing"); assert.equal(by["aws-use1b"].uny_blocks, 2);
+  // Each node's paired Aura key is the live Aura key at its index.
+  for (const n of nodes) assert.equal(NODES.find((x) => x.name === n.name).uny_pairing.aura_key, aura[n.uny_index], n.name);
+  assert.ok(nodes.every((n) => n.uny_verified === true));
+  const c = countCheck(nodes, { uny: { validators: 8, source: "live" } });
+  assert.deepEqual(c, { headline: 8, rows: 8, unverified: 0, ok: true });
+});
+
+test("an account the registry cannot pair shows as an unverified row and fails the count check", () => {
+  const aura = decodeKeyList(AURA8), session = decodeKeyList(SESSION8);
+  const stranger = "0x" + "11".repeat(32);
+  const s2 = session.slice(0, 7).concat([stranger]);
+  const nodes = buildNodes({ evm: { ok: false }, uny: { ok: true, aura, session: s2, produced: {}, window: 12 } });
+  const u = nodes.find((n) => n.uny_account === ss58Encode(stranger));
+  assert.ok(u); assert.equal(u.uny_verified, false); assert.equal(u.provider, "unknown");
+  assert.equal(nodes.find((n) => n.name === "aws-euw1b").uny_role, "follower", "its account left the live set");
+  const c = countCheck(nodes, { uny: { validators: 8, source: "live" } });
+  assert.equal(c.headline, 8); assert.equal(c.rows, 8); assert.equal(c.unverified, 1); assert.equal(c.ok, false);
+  assert.equal(countCheck(nodes.slice(0, 7), { uny: { validators: 8, source: "live" } }).ok, false, "headline != rows");
 });

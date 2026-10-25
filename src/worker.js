@@ -1,6 +1,6 @@
 // proof.unykorn.org — public, read-only view of UnyKorn Chain records. No logins, no writes, no personal data.
 import { chainHealthOf } from "./health.js";
-import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, chainOf, PUBLIC_VERIFY_STREAMS, registryOf } from "./queries.js";
+import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, chainOf, PUBLIC_VERIFY_STREAMS, registryOf, coveringCheckpoint, batchRef } from "./queries.js";
 import { fetchRail } from "./rail.js";
 import { screen, UNY_ORIGIN } from "./unyrpc.js";
 import { fetchListings } from "./listings.js";
@@ -8,7 +8,9 @@ import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
 import { shapeReceipts, shapeAnchors } from "./live.js";
 import { shapeBlock, avgBlockSeconds, producedByAuthority } from "./network.js";
 import { decodeKeyList, storageKey } from "./scale.js";
-import { buildNodes, validatorCounts, REGIONS, DOCUMENTED } from "./nodes.js";
+import { buildNodes, validatorCounts, countCheck, REGIONS, DOCUMENTED } from "./nodes.js";
+import { merklePath, canonical, sha256Hex, checkpointDigest, decodeCheckpointCalldata } from "../public/proof-lib.js";
+import { evaluateCanary } from "./canary.js";
 
 function json(data, status = 200, maxAge = 60) {
   return new Response(JSON.stringify(data), {
@@ -44,31 +46,29 @@ async function overview(env) {
   });
 }
 
-async function sha256Pair(a, b) {
-  const buf = new Uint8Array(64);
-  for (let k = 0; k < 32; k++) { buf[k] = parseInt(a.substr(k * 2, 2), 16); buf[32 + k] = parseInt(b.substr(k * 2, 2), 16); }
-  const d = await crypto.subtle.digest("SHA-256", buf);
-  return [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, "0")).join("");
+// How a record chain batch reaches the daily Base checkpoint: the first checkpoint that lists its stream at or past the
+// batch, and every batch in between (seq, root, prev_root) so the browser can walk the hash chain itself.
+async function checkpointLink(env, stream, seq) {
+  const cps = (await env.DB.prepare("SELECT block, block_hash, digest, summary, base_tx, base_block, at FROM checkpoints ORDER BY block DESC LIMIT 400").all()).results;
+  const cp = coveringCheckpoint(cps, stream, seq);
+  if (!cp) return { covered: false, note: "Batches are added to the next daily Base checkpoint." };
+  const upto = JSON.parse(cp.summary).streams[stream].seq;
+  if (upto - seq > 500) return { covered: true, checkpoint: publicCheckpoint(cp), chain: null, note: "chain too long to list" };
+  const chain = (await env.DB.prepare("SELECT seq, root, prev_root FROM anchors WHERE stream = ? AND seq >= ? AND seq <= ? ORDER BY seq").bind(stream, seq, upto).all()).results;
+  return { covered: true, checkpoint: publicCheckpoint(cp), chain: chain.map((r) => ({ seq: r.seq, root: r.root, prev_root: r.prev_root })) };
 }
 
-// Sibling path leaf -> root (pairwise SHA-256, odd node duplicated; same tree as the anchor jobs).
-async function merklePath(leaves, index) {
-  const path = [];
-  let level = leaves.slice(), i = index;
-  while (level.length > 1) {
-    const isRight = i % 2 === 1;
-    path.push({ side: isRight ? "left" : "right", hash: isRight ? level[i - 1] : (level[i + 1] || level[i]) });
-    const next = [];
-    for (let k = 0; k < level.length; k += 2) next.push(await sha256Pair(level[k], level[k + 1] || level[k]));
-    level = next; i = Math.floor(i / 2);
-  }
-  return path;
-}
-
-// A payment receipt or agent card is recorded on both chains; return a proof for each.
+// A payment receipt or agent card is recorded on both chains; return a proof for each, plus the record chain's link to
+// the Base checkpoint. "batch:<stream>:<seq>" returns one record chain batch (desk records stay private, their batch does not).
 async function verify(env, url) {
   const ref = cleanRef(url.searchParams.get("ref"));
   if (!ref) return json({ error: "Enter a receipt id such as g402-22fd3c6e1963d1e5." }, 400);
+  const b = batchRef(ref);
+  if (b) {
+    const anchor = await env.DB.prepare("SELECT stream, seq, root, prev_root, count, first_ref, last_ref, tx, block, at FROM anchors WHERE stream = ? AND seq = ?").bind(b.stream, b.seq).first();
+    if (!anchor) return json({ found: false });
+    return json({ found: true, ref_id: ref, ref_type: "batch", records: [{ chain: "Record chain", leaf: null, index: null, anchor: publicBatch(anchor), path: null, to_checkpoint: await checkpointLink(env, b.stream, b.seq) }] });
+  }
   const marks = PUBLIC_VERIFY_STREAMS.map(() => "?").join(",");
   const rows = (await env.DB.prepare(`SELECT leaf, stream, seq, ref_type, ref_id, idx FROM anchor_leaves WHERE ref_id = ? AND stream IN (${marks}) ORDER BY stream, seq DESC`).bind(ref, ...PUBLIC_VERIFY_STREAMS).all()).results;
   // Per stream, prefer the newest batch whose full leaf list is on file (a few setup-time batches are incomplete).
@@ -89,6 +89,7 @@ async function verify(env, url) {
       if (!chosen || (complete && !chosen.path)) chosen = rec;
       if (complete) break;
     }
+    if (chosen && chosen.anchor && chosen.chain === "Record chain") chosen.to_checkpoint = await checkpointLink(env, chosen.anchor.stream, chosen.anchor.seq);
     records.push(chosen);
   }
   const best = new Map([...byStream].map(([k, v]) => [k, v[0]]));
@@ -309,6 +310,87 @@ async function badge(env, ctx, url) {
   return new Response(badgeSvg(label, value, color), { headers: BADGE_HEADERS });
 }
 
+// ---- Canary (T8 item 9): gather the inputs, apply src/canary.js. Cached 2 minutes; 503 when red. ----
+const RAIL_ORIGIN = "https://twin.unykorn.org";
+const BASE_RPC = "https://mainnet.base.org";
+async function getJson(u, opts = {}) { const r = await fetch(u, { ...opts, signal: AbortSignal.timeout(8000), headers: { "user-agent": "unykorn-site/1", ...(opts.headers || {}) } }); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }
+async function inSet(env, stream, ids) {
+  const found = new Set();
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const rows = (await env.DB.prepare(`SELECT DISTINCT ref_id FROM anchor_leaves WHERE stream = ? AND ref_id IN (${chunk.map(() => "?").join(",")})`).bind(stream, ...chunk).all()).results;
+    for (const r of rows) found.add(r.ref_id);
+  }
+  return found;
+}
+// The rail's latest receipts, each looked up in the anchored leaves (same id rule as the anchor job).
+async function railLag(env) {
+  try {
+    const page = await getJson(RAIL_ORIGIN + "/receipts?limit=50");
+    const list = [];
+    for (const x of page.receipts || []) list.push({ id: x.receipt_id || "check-" + (await sha256Hex(canonical({ task: x.task, at: x.at, amount_usd: x.amount_usd, rail: x.rail }))).slice(0, 16), at: x.at });
+    const found = await inSet(env, "rail", list.map((r) => r.id));
+    return { checked: list.length, unanchored: list.filter((r) => !found.has(r.id)) };
+  } catch { return null; }
+}
+// Every live agent card, fingerprinted as the anchor job does; a card whose name@fingerprint is not anchored is "missing".
+async function agentLag(env) {
+  try {
+    const html = await (await fetch(RAIL_ORIGIN + "/agents", { signal: AbortSignal.timeout(8000), headers: { "user-agent": "unykorn-site/1" } })).text();
+    const names = [...new Set([...html.matchAll(/href="\/agents\/([a-z0-9-]+)"/g)].map((m) => m[1]))].filter((n) => !["desk", "pick"].includes(n)).slice(0, 40);
+    if (!names.length) return null;
+    const refs = await Promise.all(names.map(async (n) => { const card = await getJson(RAIL_ORIGIN + "/agents/" + n + "/registration.json"); return n + "@" + (await sha256Hex(canonical(card))).slice(0, 16); }));
+    const found = await inSet(env, "agents", refs);
+    const missing = [];
+    for (const ref of refs.filter((r) => !found.has(r))) {
+      const key = new Request("https://chain.unykorn.ai/canary-first-seen/" + encodeURIComponent(ref));
+      const hit = await caches.default.match(key);
+      const first_seen = hit ? await hit.text() : new Date().toISOString();
+      if (!hit) await caches.default.put(key, new Response(first_seen, { headers: { "cache-control": "max-age=604800" } }));
+      missing.push({ ref, first_seen });
+    }
+    return { live_cards: refs.length, missing };
+  } catch { return null; }
+}
+// Latest checkpoint: the published summary must hash to its digest, and the Base transaction must carry that digest.
+async function checkpointState(env) {
+  const c = await env.DB.prepare("SELECT block, digest, summary, base_tx, at FROM checkpoints ORDER BY block DESC LIMIT 1").first();
+  if (!c) return null;
+  const out = { at: c.at, block: c.block, base_tx: c.base_tx, base_read: false, calldata_ok: null };
+  if (checkpointDigest(c.summary) !== c.digest) { out.base_read = true; out.calldata_ok = false; return out; }
+  try {
+    const j = await getJson(BASE_RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionByHash", params: [c.base_tx] }) });
+    if (j && j.result) { const d = decodeCheckpointCalldata(j.result.input); out.base_read = true; out.calldata_ok = d.ok && d.digest === c.digest && d.block === c.block; }
+  } catch { /* Base not readable this time: grey, not proof */ }
+  return out;
+}
+async function canary(env, ctx) {
+  const cache = caches.default;
+  const key = new Request("https://chain.unykorn.ai/api/canary-cache-v1");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const [net, hb, stats, rail, agents, checkpoint] = await Promise.all([
+    network(env, ctx).then((r) => r.json()).catch(() => null),
+    kv(env, "chain_heartbeat"),
+    env.DB.prepare("SELECT a.stream, a.last_at, COALESCE(l.records, a.total) AS records FROM (SELECT stream, sum(count) AS total, max(at) AS last_at FROM anchors GROUP BY stream) a LEFT JOIN (SELECT stream, count(DISTINCT ref_id) AS records FROM anchor_leaves WHERE ref_id <> 'undefined' GROUP BY stream) l ON l.stream = a.stream").all(),
+    railLag(env), agentLag(env), checkpointState(env),
+  ]);
+  const h = chainHealthOf(hb, Date.now());
+  const streams = Object.fromEntries(stats.results.map((s) => [s.stream, { records: s.records, last_at: s.last_at }]));
+  const chain = net && net.chain;
+  const result = evaluateCanary({
+    now: Date.now(),
+    record_job: { ok: h.ok, reason: h.reason, failed: hb && hb.value && Array.isArray(hb.value.failed) ? hb.value.failed : [] },
+    uny: chain && chain.ok ? { ok: true, finalized: chain.finalized, lag: chain.lag } : { ok: false },
+    streams, rail, agents,
+    validators: net ? countCheck(net.nodes, net.validators) : null,
+    checkpoint,
+  });
+  const res = json(result, result.ok ? 200 : 503, 120);
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -328,6 +410,7 @@ export default {
       if (url.pathname === "/api/network") return await network(env, ctx);
       if (url.pathname === "/api/uny-health") { const u = await unyStatus(); const ok = u.ok && u.finalized > 0 && u.peers >= 1; return json({ ok, reason: ok ? "producing and finalizing blocks" : "UnyKorn Chain not answering or not finalizing" }, ok ? 200 : 503, 30); }
       if (url.pathname === "/api/verify") return await verify(env, url);
+      if (url.pathname === "/api/canary") return await canary(env, ctx);
       if (url.pathname === "/api/health") { const h = chainHealthOf(await kv(env, "chain_heartbeat"), Date.now()); return json({ ok: h.ok, reason: h.reason }, h.ok ? 200 : 503, 30); }
       if (url.pathname.startsWith("/api/")) return json({ error: "not found" }, 404);
     } catch (e) {

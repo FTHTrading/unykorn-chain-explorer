@@ -28,3 +28,23 @@ export function registryOf(row) {
   if (!c || c.toLowerCase() === LEGACY_REGISTRY.toLowerCase()) return { registry: LEGACY_REGISTRY, previous: [] };
   return { registry: c, previous: [LEGACY_REGISTRY] };
 }
+
+// The first daily Base checkpoint whose summary lists this record chain stream at or past `seq`. UnyKorn Chain
+// streams (uny:*) are not in the summary; they are finalized on UnyKorn Chain itself.
+export function coveringCheckpoint(checkpoints, stream, seq) {
+  let best = null;
+  for (const c of checkpoints || []) {
+    let s;
+    try { s = JSON.parse(c.summary); } catch { continue; }
+    const st = s && s.streams && s.streams[stream];
+    if (!st || !(st.seq >= seq)) continue;
+    if (!best || c.block < best.block) best = c;
+  }
+  return best;
+}
+
+// "batch:desk:42" -> a whole batch of a record chain stream (desk records stay private; their batch fingerprint is public).
+export function batchRef(ref) {
+  const m = /^batch:(desk|rail|agents):([1-9][0-9]{0,8})$/.exec(String(ref || ""));
+  return m ? { stream: m[1], seq: Number(m[2]) } : null;
+}
