@@ -38,7 +38,7 @@ async function overview(env) {
   const reg = registryOf(evmHead);
   const evm = await evmRead(env, 0);
   return json({
-    chain: { name: "UnyKorn Chain", chain_id: 37332, consensus: "QBFT", validators: evm.ok ? evm.set.length : null, validators_source: evm.ok ? "live" : "unavailable", validators_documented: DOCUMENTED.evm_validators, validators_documented_as_of: DOCUMENTED.as_of, regions: REGIONS.length, registry: reg.registry, previous_registries: reg.previous, checkpoint_wallet: "0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" },
+    chain: { name: "UnyKorn Record Chain", client: "Hyperledger Besu", chain_id: 37332, consensus: "QBFT", validators: evm.ok ? evm.set.length : null, validators_source: evm.ok ? "live" : "unavailable", validators_documented: DOCUMENTED.evm_validators, validators_documented_as_of: DOCUMENTED.as_of, regions: REGIONS.length, registry: reg.registry, previous_registries: reg.previous, checkpoint_wallet: "0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" },
     health: { ok: health.ok, reason: health.reason, height: health.height ?? null },
     streams: stats.results.map((s) => ({ stream: s.stream, label: STREAM_LABEL[s.stream] || s.stream, batches: s.batches, records: s.records, last_block: s.last_block, last_at: s.last_at })),
     batches: batches.results.map(publicBatch),
