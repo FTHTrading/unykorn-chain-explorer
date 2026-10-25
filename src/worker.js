@@ -1,4 +1,5 @@
 // proof.unykorn.org — public, read-only view of UnyKorn Chain records. No logins, no writes, no personal data.
+import { baseCall } from "./baserpc.js";
 import { chainHealthOf } from "./health.js";
 import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, chainOf, PUBLIC_VERIFY_STREAMS, registryOf, coveringCheckpoint, batchRef } from "./queries.js";
 import { fetchRail } from "./rail.js";
@@ -338,7 +339,6 @@ async function badge(env, ctx, url) {
 
 // ---- Canary (T8 item 9): gather the inputs, apply src/canary.js. Cached 2 minutes; 503 when red. ----
 const RAIL_ORIGIN = "https://twin.unykorn.org";
-const BASE_RPC = "https://mainnet.base.org";
 async function getJson(u, opts = {}) { const r = await fetch(u, { ...opts, signal: AbortSignal.timeout(8000), headers: { "user-agent": "unykorn-site/1", ...(opts.headers || {}) } }); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }
 async function inSet(env, stream, ids) {
   const found = new Set();
@@ -390,7 +390,7 @@ async function checkpointState(env) {
   if (checkpointDigest(c.summary) !== c.digest) { out.base_read = true; out.calldata_ok = false; out.reason = "the published summary does not hash to its digest"; return out; }
   let j;
   try {
-    j = await getJson(BASE_RPC, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_getTransactionByHash", params: [c.base_tx] }) });
+    j = await baseCall(env, { method: "eth_getTransactionByHash", params: [c.base_tx] });
   } catch { out.reason = "Base not readable from the edge this time"; return out; } // grey, not proof
   const t = j && j.result;
   out.base_read = true;
