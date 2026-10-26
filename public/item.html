@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>UnyKorn Chain · Registry item</title>
+<meta name="description" content="One registry item on UnyKorn Chain Beta: its fingerprints, agreement record and event trail, with the steps to verify it against the public RPC yourself.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/network.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar glass">
+    <a class="brand" href="/"><img src="/mark.svg" alt="UnyKorn Gate Mark" width="30" height="30"><span class="wordmark"><span class="u">UNY</span><span class="k">KORN</span></span></a>
+    <nav class="links mainnav" aria-label="Main"><a href="/#products">Products</a><a href="/network" aria-current="page">Proof</a><a href="/investors">Investors</a><a href="/developers">Developers</a><a href="/#contact">Contact</a></nav>
+    <span id="itemState" class="pill st-BUILD">Reading…</span>
+  </div>
+
+  <header class="nethero">
+    <span class="eyebrow" id="itemKind">UnyKorn Chain · Registry item</span>
+    <h1>Registry item</h1>
+    <p class="lede mono" id="itemId">–</p>
+    <div class="row cta"><a class="btn" id="laneLink" href="/network">Back to the lane</a><a class="btn ghost" href="/network">Network explorer</a></div>
+  </header>
+
+  <div id="record"><section class="block ncard">
+    <div class="nhead"><h2>Record</h2><span class="mini" id="recordAt"></span></div>
+    <dl class="kvs nkvs" id="recordKv"></dl>
+    <p class="note">The chain holds fingerprints (hashes) of the documents. It does not hold the documents, and it does not check what a document says.</p>
+  </section></div>
+
+  <div id="agreement" hidden><section class="block ncard">
+    <div class="nhead"><h2>Agreement record</h2></div>
+    <dl class="kvs nkvs" id="agreementKv"></dl>
+    <p class="note">Parties are identified by hashes only. A consent is recorded as a proof fingerprint attested at a block. The chain does not verify the voice or the signature itself.</p>
+  </section></div>
+
+  <div id="events"><section class="block ncard">
+    <div class="nhead"><h2>Event trail</h2></div>
+    <div class="table-wrap">
+      <table class="ntable">
+        <thead><tr><th>Event</th><th>Detail</th><th class="r">Block</th><th>Extrinsic</th><th>Written</th></tr></thead>
+        <tbody id="eventRows"><tr><td colspan="5" class="mini">Reading the ledger mirror…</td></tr></tbody>
+      </table>
+    </div>
+  </section></div>
+
+  <div id="verify"><section class="block ncard">
+    <div class="nhead"><h2>Verify this yourself</h2></div>
+    <p class="note">You do not have to trust this page. Ask the public RPC for the registry entry directly: a non-empty answer means the item is stored on UnyKorn Chain under exactly this id.</p>
+    <dl class="kvs nkvs">
+      <dt>Public RPC</dt><dd class="mono" id="vRpc">–</dd>
+      <dt>Method</dt><dd class="mono">state_getStorage</dd>
+      <dt>Storage key</dt><dd class="mono" id="vKey">–</dd>
+    </dl>
+    <p class="note">Command line:</p>
+    <pre class="cmd" id="vCmd"></pre>
+    <p class="note">The key is the Registry pallet prefix, the Items storage prefix, a Blake2-128 hash of the id and the id itself. The answer is the SCALE-encoded item; its content hash must equal the one shown above.</p>
+  </section></div>
+
+  <footer class="foot">
+    UnyKorn LLC, Wyoming. This page describes technology and live operations. It is not an offer to sell, or a solicitation of an offer to buy, any security or token, and it is not financial, legal or tax advice.
+  </footer>
+</div>
+<script src="/item.js"></script>
+</body>
+</html>

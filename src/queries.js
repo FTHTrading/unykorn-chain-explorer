@@ -1,6 +1,6 @@
 // Read-only views over the desk ledger tables. Only fingerprints, ids, counts and public transaction hashes leave here.
-export const PUBLIC_VERIFY_STREAMS = ["rail", "agents", "uny:rail", "uny:agents"]; // desk records are internal: verify them on the desk
-export const STREAM_LABEL = { desk: "Desk records", rail: "Payments (x402 + MPP)", agents: "Agent IDs (ERC-8004)", "uny:desk": "Desk records", "uny:rail": "Payments (x402 + MPP)", "uny:agents": "Agent IDs (ERC-8004)" };
+export const PUBLIC_VERIFY_STREAMS = ["rail", "agents", "uny:rail", "uny:agents", "uny:legal-x"]; // desk records are internal: verify them on the desk
+export const STREAM_LABEL = { desk: "Desk records", rail: "Payments (x402 + MPP)", agents: "Agent IDs (ERC-8004)", "uny:desk": "Desk records", "uny:rail": "Payments (x402 + MPP)", "uny:agents": "Agent IDs (ERC-8004)", "uny:legal-x": "Legal-X catalog (template fingerprints)" };
 export const chainOf = (stream) => (String(stream).startsWith("uny:") ? "UnyKorn Chain" : "Record chain");
 
 export function cleanRef(ref) {

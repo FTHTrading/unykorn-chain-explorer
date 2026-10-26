@@ -7,6 +7,7 @@ import { fetchListings } from "./listings.js";
 import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
 import { shapeReceipts, shapeAnchors } from "./live.js";
 import { shapeBlock, avgBlockSeconds, VALIDATORS } from "./network.js";
+import { laneSummary, itemView, LANE_RE, ITEM_RE } from "./lanes.js";
 
 function json(data, status = 200, maxAge = 60) {
   return new Response(JSON.stringify(data), {
@@ -285,10 +286,23 @@ export default {
       if (url.pathname === "/api/network") return await network(env, ctx);
       if (url.pathname === "/api/uny-health") { const u = await unyStatus(); const ok = u.ok && u.finalized > 0 && u.peers >= 1; return json({ ok, reason: ok ? "producing and finalizing blocks" : "UnyKorn Chain not answering or not finalizing" }, ok ? 200 : 503, 30); }
       if (url.pathname === "/api/verify") return await verify(env, url);
+      let m;
+      if ((m = url.pathname.match(/^\/api\/lane\/([^/]+)$/))) return LANE_RE.test(m[1]) ? json(await laneSummary(env, m[1]), 200, 30) : json({ error: "not found" }, 404, 30);
+      if ((m = url.pathname.match(/^\/api\/item\/([^/]+)$/))) {
+        const v = ITEM_RE.test(m[1]) ? await itemView(env, m[1]) : null;
+        return v ? json(v, 200, 30) : json({ error: "not found" }, 404, 30);
+      }
       if (url.pathname === "/api/health") { const h = chainHealthOf(await kv(env, "chain_heartbeat"), Date.now()); return json({ ok: h.ok, reason: h.reason }, h.ok ? 200 : 503, 30); }
       if (url.pathname.startsWith("/api/")) return json({ error: "not found" }, 404);
     } catch (e) {
       return json({ error: "The explorer could not read that just now." }, 500, 0);
+    }
+    // Lane and item pages are static shells; the page script reads /api/lane/<name> and /api/item/<hex>.
+    const page = url.pathname.match(/^\/(lane|item)\/([^/]+)$/);
+    if (page) {
+      const ok = page[1] === "lane" ? LANE_RE.test(page[2]) : ITEM_RE.test(page[2]);
+      if (!ok) return new Response("not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff" } });
+      return env.ASSETS.fetch(new Request(new URL("/" + page[1], request.url), request));
     }
     // Two front doors on one Worker: chain.unykorn.ai serves the investor site, proof.unykorn.org the explorer.
     if (url.hostname === "chain.unykorn.ai" && (url.pathname === "/" || url.pathname === "/index.html")) {

@@ -19,7 +19,16 @@
       if (s.rail) { $("hCalls").textContent = num(s.rail.paid_calls); $("hServices").textContent = num(s.rail.services_live); }
     } catch (e) { /* keep dashes */ }
   }
-  live(); site();
+  // One line under the chain block: "Legal-X catalog: N templates registered" (or N fingerprints anchored). The sentence is chosen by the API.
+  async function legalX() {
+    try {
+      const s = await (await fetch("/api/lane/legal-x", { cache: "no-store" })).json();
+      const a = $("hLegalX");
+      if (s && typeof s.home === "string") { a.textContent = s.home; a.hidden = false; } else { a.hidden = true; }
+    } catch (e) { /* keep the line hidden */ }
+  }
+  live(); site(); legalX();
   setInterval(live, 6000);
   setInterval(site, 60000);
+  setInterval(legalX, 60000);
 })();
