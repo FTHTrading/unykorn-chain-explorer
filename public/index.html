@@ -38,6 +38,15 @@
     </form>
   </section>
 
+  <section class="block" id="keysCard">
+    <h2>Keys</h2>
+    <p class="note">Every signing key is published with its validity window; every rotation is a signed event on the same chain as the receipts.</p>
+    <div class="table-wrap"><table class="batches">
+      <thead><tr><th>Key</th><th>Role</th><th>Status</th><th>Valid from</th><th>Valid to</th><th>Enrolled</th><th>Revoked</th></tr></thead>
+      <tbody id="keys"><tr><td colspan="7" class="note">Loading…</td></tr></tbody>
+    </table></div>
+  </section>
+
   <section class="block">
     <div class="row spread"><h2>Daily checkpoints on Base</h2><span class="note mono" id="cpWallet"></span></div>
     <p class="note">Each checkpoint is one zero-value transaction on Base whose data is <span class="mono">UNYKORN1</span> followed by the keccak-256 hash of the summary shown below it, then the UnyKorn Chain block number. To check one: hash the summary text exactly as shown and compare it with the transaction data on Base.</p>

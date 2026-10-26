@@ -8,6 +8,7 @@ import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
 import { shapeReceipts, shapeAnchors } from "./live.js";
 import { shapeBlock, avgBlockSeconds, producedByAuthority } from "./network.js";
 import { decodeKeyList, storageKey } from "./scale.js";
+import { buildKeysResponse, fetchRailKeys, fetchRailReceipt, receiptKeyId, receiptKeyVerdict } from "./keys.js";
 import { buildNodes, validatorCounts, REGIONS, DOCUMENTED } from "./nodes.js";
 
 function json(data, status = 200, maxAge = 60) {
@@ -65,6 +66,13 @@ async function merklePath(leaves, index) {
   return path;
 }
 
+// Which key signed this receipt, and was it valid when the receipt's batch was written? null when the rail cannot be read just now.
+async function receiptKey(receiptBody, records) {
+  const keys = await fetchRailKeys();
+  if (!receiptBody || !keys) return null;
+  return receiptKeyVerdict({ keyId: receiptKeyId(receiptBody), keys, records });
+}
+
 // A payment receipt or agent card is recorded on both chains; return a proof for each.
 async function verify(env, url) {
   const ref = cleanRef(url.searchParams.get("ref"));
@@ -74,7 +82,14 @@ async function verify(env, url) {
   // Per stream, prefer the newest batch whose full leaf list is on file (a few setup-time batches are incomplete).
   const byStream = new Map();
   for (const r of rows) if (verifyAllowed(r)) { if (!byStream.has(r.stream)) byStream.set(r.stream, []); byStream.get(r.stream).push(r); }
-  if (!byStream.size) return json({ found: false });
+  if (!byStream.size) {
+    // A signed receipt the rail knows but no batch holds yet: say so, and never report it as verified.
+    if (/^g402-/.test(ref)) {
+      const body = await fetchRailReceipt(ref);
+      if (body && body.receipt) return json({ found: false, pending_anchor: true, ref_id: ref, signing_key: await receiptKey(body, []) }, 200, 15);
+    }
+    return json({ found: false });
+  }
   const records = [];
   for (const candidates of byStream.values()) {
     let chosen = null;
@@ -94,7 +109,21 @@ async function verify(env, url) {
   const best = new Map([...byStream].map(([k, v]) => [k, v[0]]));
   records.sort((a, b) => (a.chain === "UnyKorn Chain" ? -1 : 1));
   const first = [...best.values()][0];
-  return json({ found: true, ref_id: first.ref_id, ref_type: first.ref_type, records });
+  const signing_key = /^g402-/.test(first.ref_id) ? await receiptKey(await fetchRailReceipt(first.ref_id), records) : undefined;
+  return json({ found: true, ref_id: first.ref_id, ref_type: first.ref_type, records, signing_key });
+}
+
+// Signing keys with their validity windows and the chain records of each enrollment and revocation. Cached 60 s; a failed read is never cached.
+async function keys(env, ctx) {
+  const cache = caches.default;
+  const key = new Request("https://chain.unykorn.ai/api/keys-cache-v1");
+  const hit = await cache.match(key);
+  if (hit) return hit;
+  const { status, body } = await buildKeysResponse({ db: env.DB });
+  if (status !== 200) return json(body, status, 0);
+  const res = json(body, 200, 60);
+  ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
 }
 
 async function unyCall(method, params = []) {
@@ -327,6 +356,7 @@ export default {
       if (url.pathname === "/api/live") return await live(env, ctx);
       if (url.pathname === "/api/network") return await network(env, ctx);
       if (url.pathname === "/api/uny-health") { const u = await unyStatus(); const ok = u.ok && u.finalized > 0 && u.peers >= 1; return json({ ok, reason: ok ? "producing and finalizing blocks" : "UnyKorn Chain not answering or not finalizing" }, ok ? 200 : 503, 30); }
+      if (url.pathname === "/api/keys") return await keys(env, ctx);
       if (url.pathname === "/api/verify") return await verify(env, url);
       if (url.pathname === "/api/health") { const h = chainHealthOf(await kv(env, "chain_heartbeat"), Date.now()); return json({ ok: h.ok, reason: h.reason }, h.ok ? 200 : 503, 30); }
       if (url.pathname.startsWith("/api/")) return json({ error: "not found" }, 404);
