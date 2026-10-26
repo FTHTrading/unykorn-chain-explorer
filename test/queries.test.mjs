@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as Q from "../src/queries.js";
 import { cleanRef, publicBatch, verifyAllowed } from "../src/queries.js";
 
 test("only payment and agent records can be verified publicly", () => {
@@ -34,4 +35,20 @@ test("no EVM batch or a malformed contract falls back to v1, never to arbitrary 
   assert.deepEqual(registryOf(null), { registry: LEGACY_REGISTRY, previous: [] });
   assert.deepEqual(registryOf({ contract: "unykorn_beta" }), { registry: LEGACY_REGISTRY, previous: [] });
   assert.deepEqual(registryOf({ contract: "<script>" }), { registry: LEGACY_REGISTRY, previous: [] });
+});
+
+test("STREAM_LABEL names the two new streams and chainOf is UnyKorn Chain", () => {
+  assert.equal(Q.STREAM_LABEL["uny:keys"], "Signing keys");
+  assert.equal(Q.STREAM_LABEL["uny:bundles"], "Receipt bundles");
+  assert.equal(Q.chainOf("uny:keys"), "UnyKorn Chain");
+  assert.equal(Q.chainOf("uny:bundles"), "UnyKorn Chain");
+});
+
+test("the signing-key and receipt-bundle records can be verified publicly; the desk still cannot", () => {
+  assert.ok(Q.PUBLIC_VERIFY_STREAMS.includes("uny:keys"));
+  assert.ok(Q.PUBLIC_VERIFY_STREAMS.includes("uny:bundles"));
+  assert.equal(verifyAllowed({ stream: "uny:keys" }), true);
+  assert.equal(verifyAllowed({ stream: "uny:bundles" }), true);
+  assert.equal(verifyAllowed({ stream: "uny:desk" }), false);
+  assert.deepEqual(Q.PUBLIC_VERIFY_STREAMS.slice(0, 4), ["rail", "agents", "uny:rail", "uny:agents"]);
 });
