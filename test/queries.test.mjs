@@ -35,3 +35,13 @@ test("no EVM batch or a malformed contract falls back to v1, never to arbitrary 
   assert.deepEqual(registryOf({ contract: "unykorn_beta" }), { registry: LEGACY_REGISTRY, previous: [] });
   assert.deepEqual(registryOf({ contract: "<script>" }), { registry: LEGACY_REGISTRY, previous: [] });
 });
+
+test("the genesis402 witness ledger stream is publicly verifiable on UnyKorn Chain; desk streams still are not", async () => {
+  const q = await import("../src/queries.js");
+  assert.equal(q.verifyAllowed({ stream: "uny:truth-ledger-v1" }), true);
+  assert.equal(q.STREAM_LABEL["uny:truth-ledger-v1"], "Witness ledger (genesis402)");
+  assert.equal(q.chainOf("uny:truth-ledger-v1"), "UnyKorn Chain");
+  assert.equal(q.verifyAllowed({ stream: "uny:desk" }), false);
+  assert.equal(q.verifyAllowed({ stream: "truth-ledger-v1" }), false);
+  assert.deepEqual(q.PUBLIC_VERIFY_STREAMS.slice(0, 4), ["rail", "agents", "uny:rail", "uny:agents"]);
+});
