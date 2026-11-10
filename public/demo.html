@@ -19,7 +19,7 @@
   <article class="card prose">
 <h2>UnyKorn: 2-Minute Live Demo</h2>
 <p>Follow along on any laptop or phone. You need a web browser. You do not need an account, a wallet or a password.</p>
-<p>Figures quoted here come from <span class="mono">https://chain.unykorn.ai/api/site</span>, fetched 10 Oct 2026 at 12:37 UTC. The live site will show newer numbers when you run this.</p>
+<p>Figures quoted here come from <span class="mono">https://chain.unykorn.ai/api/site</span>, fetched 10 Nov 2026 between 03:53 and 03:57 UTC. The live site will show newer numbers when you run this.</p>
 <h3>0:00 to 0:30. Open the investor site</h3>
 <ol>
 <li>Open <strong>https://chain.unykorn.ai</strong>.</li>
@@ -27,11 +27,11 @@
 <li>Point out:</li>
 </ol>
 <ul>
-<li><strong>Paid services live.</strong> 370 at fetch time.</li>
-<li><strong>Paid calls settled.</strong> 1,083 at fetch time. Each one has a signed receipt.</li>
-<li><strong>From outside wallets.</strong> 713 at fetch time. These are wallets UnyKorn neither controls nor funded.</li>
-<li><strong>Agent IDs on Base.</strong> 22 ERC-8004 identities.</li>
-<li><strong>Requests to our MCP server.</strong> 42,202 at fetch time.</li>
+<li><strong>Paid services live.</strong> 380 at fetch time.</li>
+<li><strong>Paid calls, all, including our own test calls.</strong> 1,452 at fetch time. Each one has a signed receipt.</li>
+<li><strong>From outside wallets.</strong> 795 at fetch time. These are wallets UnyKorn neither controls nor funded.</li>
+<li><strong>Agent ID cards.</strong> 30 ERC-8004 cards on the record chain.</li>
+<li><strong>Requests to our MCP server.</strong> 89,360 at fetch time.</li>
 </ul>
 <p>Say: "Agents pay per call in USDC over x402 or MPP. Every paid call comes back with a signed receipt. Now let's check one."</p>
 <h3>0:30 to 1:00. Verify a real receipt</h3>
@@ -63,15 +63,15 @@
 <h3>1:20 to 2:00. Follow the record to Base</h3>
 <ol>
 <li>Open <strong>https://proof.unykorn.org</strong>.</li>
-<li>Browse the latest batches. Each batch holds fingerprints of receipts, agent ID cards and internal records. A new batch is written every 15 minutes. Only fingerprints are published.</li>
+<li>Browse the latest batches. Each batch holds fingerprints of receipts, agent ID cards and internal records. A new batch is written on a 15-minute cycle whenever there are new records. Only fingerprints are published.</li>
 <li>Open the <strong>latest Base checkpoint</strong>. This is a fingerprint of the whole record chain, written to Base once a day.</li>
 <li>Follow the link to <strong>basescan.org</strong>. At fetch time the latest checkpoint was:</li>
 </ol>
 <ul>
-<li>Base transaction <span class="mono">0xd0f4388ccf7d85ab81625f6ed38cc71b35f84e584926616f9513cf4420b3a560</span></li>
-<li>Base block 52,420,306, at 10 Oct 2026 10:59 UTC</li>
-<li>It fingerprints the record chain as of record chain block 4,041.</li>
-<li>Link: <a href="https://basescan.org/tx/0xd0f4388ccf7d85ab81625f6ed38cc71b35f84e584926616f9513cf4420b3a560">basescan.org/tx/0xd0f4388ccf7d85ab81625f6ed38cc71b35f84e584926616f9513cf4420b3a560</a></li>
+<li>Base transaction <span class="mono">0x0c91a573cf94dbfd226a23302a54055535169801affc5cea834031e18f46c032</span></li>
+<li>Base block 55,069,315, at 9 Nov 2026 06:04 UTC</li>
+<li>It fingerprints the record chain as of record chain block 1,274,076.</li>
+<li>Link: <a href="https://basescan.org/tx/0x0c91a573cf94dbfd226a23302a54055535169801affc5cea834031e18f46c032">basescan.org/tx/0x0c91a573cf94dbfd226a23302a54055535169801affc5cea834031e18f46c032</a></li>
 </ul>
 <p>Say: "Base is a public chain we do not control. If an earlier record changed, it would no longer match the fingerprint on Base, and anyone could see the mismatch."</p>
 <h3>If something does not load</h3>

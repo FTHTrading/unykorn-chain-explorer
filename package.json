@@ -1,1 +1,1 @@
-{"name":"unykorn-chain-explorer","private":true,"type":"module","scripts":{"test":"node --test test/queries.test.mjs test/site.test.mjs test/unyrpc.test.mjs test/listings.test.mjs test/badges.test.mjs test/live.test.mjs test/network.test.mjs test/validators.test.mjs"}}
+{"name":"unykorn-chain-explorer","private":true,"type":"module","scripts":{"test":"node --test test/queries.test.mjs test/site.test.mjs test/unyrpc.test.mjs test/listings.test.mjs test/badges.test.mjs test/live.test.mjs test/network.test.mjs test/validators.test.mjs test/home.test.mjs"}}

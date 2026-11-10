@@ -18,13 +18,13 @@
   </div>
   <article class="card prose">
 <h2>UnyKorn: Investor FAQ</h2>
-<p>Short answers to the questions we hear most. Live figures come from <span class="mono">https://chain.unykorn.ai/api/site</span>, fetched 10 Oct 2026 at 12:37 UTC.</p>
+<p>Short answers to the questions we hear most. Live figures come from <span class="mono">https://chain.unykorn.ai/api/site</span>, fetched 10 Nov 2026 between 03:53 and 03:57 UTC.</p>
 <h3>1. What does UnyKorn do?</h3>
 <p>UnyKorn runs Genesis402 at <a href="https://twin.unykorn.org.">twin.unykorn.org.</a> It is a catalog of paid APIs for AI agents. Agents pay per call in USDC. Every paid call comes back with an Ed25519-signed receipt.</p>
 <h3>2. How do agents pay?</h3>
 <p>They pay in USDC over x402 on Base, Polygon or Solana, or over MPP. The agent asks for a service, pays the stated price, and gets the answer with a receipt. No account or subscription is needed.</p>
 <h3>3. Is it live?</h3>
-<p>Yes. At fetch time the rail had 370 paid services live and 1,083 paid calls with signed receipts. 713 of those calls came from outside wallets, meaning wallets UnyKorn neither controls nor funded. The rail has been monitored since 27 Sep 2026. Check the current figures at <a href="https://chain.unykorn.ai.">chain.unykorn.ai.</a></p>
+<p>Yes. At fetch time the rail had 380 paid services live and 1,452 paid calls with signed receipts, counting all calls, including our own test calls. 795 of those calls came from outside wallets, meaning wallets UnyKorn neither controls nor funded. The rail has been monitored since 27 Sep 2026. Check the current figures at <a href="https://chain.unykorn.ai.">chain.unykorn.ai.</a></p>
 <h3>4. What is your revenue?</h3>
 <p>Revenue is early. We do not quote dollar revenue in this pack. We point to paid calls and outside wallets because anyone can check them.</p>
 <h3>5. How can I check your numbers myself?</h3>
@@ -34,11 +34,11 @@
 <h3>7. Why write a fingerprint to Base?</h3>
 <p>Base is a public chain UnyKorn does not control. If an earlier record changed, it would no longer match the fingerprint on Base. Anyone can see that mismatch. This makes changes visible. It does not stop someone from trying.</p>
 <h3>8. What is the MCP server?</h3>
-<p>It is a hosted server that lets AI assistants use the rail as tools. It is published on npm as <span class="mono">genesis402-mcp</span>. At fetch time it had served 42,202 requests.</p>
+<p>It is a hosted server that lets AI assistants use the rail as tools. It is published on npm as <span class="mono">genesis402-mcp</span>. At fetch time it had served 89,360 requests.</p>
 <h3>9. What are the agent identities on Base?</h3>
-<p>UnyKorn has 22 ERC-8004 agent identities on Base. ERC-8004 is a registry for on-chain agent ID cards. Each card is also fingerprinted onto the record chain.</p>
+<p>At fetch time the record chain held 30 ERC-8004 agent ID cards. ERC-8004 is a registry on Base for on-chain agent ID cards. Genesis402 itself is agent 95721 in that registry.</p>
 <h3>10. What is UnyKorn Chain?</h3>
-<p>It is our own network, built in Rust on the Polkadot SDK (stable2606-2). It uses Aura for block production and GRANDPA for finality. Its native coin, UNY, pays network fees. It is in beta on 8 UNY validators, with 6 EVM validators on the record chain beside it, across 3 regions (Oracle Cloud, AWS Virginia, AWS Ireland). Every receipt, agent ID card and internal record is now written to it every 15 minutes, alongside the record chain, and the Verify button checks both. It passed 9/9 unit tests and 11/11 end-to-end tests before launch.</p>
+<p>It is our own network, built in Rust on the Polkadot SDK (stable2606-2). It uses Aura for block production and GRANDPA for finality. Its native coin, UNY, pays network fees. It is in beta on 8 UNY validators (read live from the chain). The EVM record chain beside it runs on 6 validators according to our operations runbook of 11 Oct 2026; that figure cannot yet be read publicly. The runbook places the validators in 3 regions (Oracle Cloud, AWS Virginia, AWS Ireland). Every receipt, agent ID card and internal record is now written to it every 15 minutes, alongside the record chain, and the Verify button checks both.</p>
 <h3>11. Who runs the validators?</h3>
 <p>UnyKorn runs every validator today. That is a real limit, and we say so. The next milestones are validators spread across several providers, then an open validator set that outside operators can join by rule, then on-chain governance. These are milestones, not dates.</p>
 <h3>12. Who is behind UnyKorn, and how do I reach you?</h3>
