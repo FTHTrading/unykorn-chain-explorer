@@ -1,6 +1,6 @@
 // "Outside" on the home page. The rail's own "external" count is every payer that is not on its operator-wallet list.
-// On 2026-11-10 that was 796 receipts: 706 from three catalog-crawler wallets, 3 from our own desk-agent wallets paying
-// their own endpoints (2026-10-11), 87 from 29 other wallets. The tile shows the 87, and names the rest.
+// On 2026-11-10 that was 796 receipts: 707 from four catalog-crawler wallets, 3 from our own desk-agent wallets paying
+// their own endpoints (2026-10-11), 86 from 28 other wallets. The tile shows the 86, and names the rest.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { splitOutside, fetchOutsideSplit, shapeRail, OWN_AGENT_PAYERS } from "../src/rail.js";
@@ -8,7 +8,8 @@ import { isCrawler, classOf } from "../src/live.js";
 import { callsTile } from "../public/home.js";
 
 const AT = "2026-11-10T18:25:02.834Z";
-const row = (payer) => ({ payer, payer_class: "external", amount_usd: 0.001 });
+let nextId = 0;
+const row = (payer) => ({ receipt_id: "g402-test-" + nextId++, payer, payer_class: "external", amount_usd: 0.001 });
 // The mix read from the public feed on 2026-11-10 (payer as the feed prints it, receipts).
 const MIX = [["0xec2a…d034", 568], ["0x6A0B…4518", 112], ["0xc9c7…1670", 26], ["0xc4B8…6294", 1], ["0xB98D…b172", 1], ["0x1D58…f8Ab", 1], ["0x7706…4121", 12], ["0xA1d1…1978", 9], ["0x4C29…9494", 1], ["92xynu…1fDD", 1], ["0xother…0001", 64]];
 const FEED = MIX.flatMap(([p, n]) => Array.from({ length: n }, () => row(p)));
@@ -86,4 +87,13 @@ test("home tile without a split: the rail's figure, with what it includes said p
   assert.equal(t.value, "796");
   assert.match(t.sub, /outside, automated catalog crawlers included/);
   assert.match(t.sub, /all, including our own test calls 1,453/);
+});
+
+// Review 2026-11-10 (M-4): a feed that repeats a page must not be counted twice.
+test("a feed that ignores the offset (same receipts again) gives no split", async () => {
+  const rows = Array.from({ length: 1000 }, (_, i) => ({ receipt_id: "g402-" + i, payer: i < 800 ? "0xec2a…d034" : "0xother…0001" }));
+  const stuck = async (url) => { const u = new URL(url); const limit = Number(u.searchParams.get("limit")); return new Response(JSON.stringify({ receipts: rows.slice(0, limit), page: { total: 1000, limit, offset: 0, class: "external" } }), { status: 200 }); };
+  assert.equal(await fetchOutsideSplit(stuck, { pageSize: 500, maxPages: 10 }), null);
+  const honest = feedServer(rows);
+  assert.deepEqual(await fetchOutsideSplit(honest.fetchFn, { pageSize: 500, maxPages: 10 }), { total: 1000, automated: 800, own_agents: 0, other: 200 });
 });

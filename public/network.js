@@ -69,6 +69,8 @@
   function renderAuthorities(c, nodes) {
     const vb = $("valRows"); vb.replaceChildren();
     if (!c || !c.ok || !Array.isArray(c.authorities)) { const tr = el("tr"); const td = cell("Authorities could not be read.", "mini"); td.colSpan = 6; tr.append(td); vb.append(tr); return; }
+    // Without a live session list the feed cannot say which account sits at which position; say that, not "unmatched".
+    const sessionRead = (nodes || []).some((n) => n.uny_source === "live");
     for (let i = 0; i < c.authorities.length; i++) {
       const mine = (c.blocks || []).filter((b) => b.validator === i + 1);
       // The feed matches each node to its session account and gives the node that account's live index.
@@ -78,8 +80,8 @@
       const acct = node && node.uny_account ? node.uny_account : c.authorities[i];
       const a = cell(short(acct, 8, 6), "mono"); a.title = acct; tr.append(a);
       const matched = !!node && node.region_key !== "unmatched";
-      const where = cell(matched ? node.label + " · " + node.provider : "Not yet matched to a host"); if (node && node.host) where.title = node.host; tr.append(where);
-      const pair = cell(!matched ? "not yet matched" : node.uny_key_current ? "Yes · " + String(node.uny_pairing || "").split(" (")[0] : "Key changed since the last check"); if (node && node.uny_pairing) pair.title = node.uny_pairing; tr.append(pair);
+      const where = cell(matched ? node.label + " · " + node.provider : sessionRead ? "Not yet matched to a host" : "Could not be read just now"); if (node && node.host) where.title = node.host; tr.append(where);
+      const pair = cell(!matched ? (sessionRead ? "not yet matched" : "could not be read just now") : node.uny_key_current ? "Yes · " + String(node.uny_pairing || "").split(" (")[0] : "Key changed since the last check"); if (node && node.uny_pairing) pair.title = node.uny_pairing; tr.append(pair);
       tr.append(cell(num(mine.length), "r mono"));
       tr.append(cell(mine[0] ? "#" + num(mine[0].number) + " · " + ago(mine[0].time) : "–"));
       vb.append(tr);

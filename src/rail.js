@@ -25,10 +25,12 @@ export function splitOutside(receipts) {
 }
 
 // Read every "external" receipt from the rail's public feed and split it. Returns null unless the whole feed was read
-// (every page answered, the rows read equal the total the rail states), so a partial number is never published.
+// (every page answered, every receipt has its own id, the distinct receipts read equal the total the rail states), so a
+// partial or double-counted number is never published.
 export async function fetchOutsideSplit(fetchFn = fetch, { pageSize = 500, maxPages = 10 } = {}) {
   try {
     const rows = [];
+    const seen = new Set();
     let total = null;
     for (let page = 0; page < maxPages; page++) {
       const r = await fetchFn(`${RAIL}/receipts?format=json&class=external&limit=${pageSize}&offset=${rows.length}`, { signal: AbortSignal.timeout(8000), headers: { "user-agent": "unykorn-site/1" } });
@@ -38,7 +40,11 @@ export async function fetchOutsideSplit(fetchFn = fetch, { pageSize = 500, maxPa
       const stated = j && j.page && Number.isFinite(j.page.total) ? j.page.total : null;
       if (!got || stated == null || (j.page.class && j.page.class !== "external")) return null;
       total = stated;
-      for (const x of got) rows.push({ payer: x && x.payer });
+      for (const x of got) {
+        const id = x && typeof x.receipt_id === "string" ? x.receipt_id : null;
+        if (!id || seen.has(id)) return null; // no id, or the same receipt again (a feed that ignored the offset)
+        seen.add(id); rows.push({ payer: x.payer });
+      }
       if (rows.length >= total || !got.length) break;
     }
     if (total == null || rows.length !== total) return null;

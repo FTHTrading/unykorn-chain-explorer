@@ -48,7 +48,12 @@ blocks it sealed (slot index = block's slot mod 8).
 
 ## Not done here / open
 
-- Phase 4 review by a second context before deploy.
+- Phase 4 review: done 2026-11-10 by a second context on 13df084..82afad7, verdict merge-with-fixes. Fixed test-first in
+  the follow-up commit: I-1 (no clean session list: rows fall back to the documented pairing, an Aura key is never used
+  as an account), M-1 (repeated account), M-2 (validator listed twice refused), M-3 (only the block asked for is counted;
+  no blocks is not a read; strict chain id), M-4 (a feed that repeats receipts gives no split). Left open from the review:
+  the Bazaar card on /developers still links the raw index next to our measured count (M-5); the Worker's cache wrappers
+  have no test in the repo (M-6; the reviewer exercised them with a stand-in cache and they held).
 - `EVM_GATEWAY_SECRET` on the Worker has not been exercised since 2026-10-30 (UNVERIFIED that it still equals the rail's
   copy). If it does not, the page says "documented 2026-11-10 · could not be read live just now"; nothing breaks.
 - The lost T8 work (full receipt card, `/api/canary`, `/api/evm`, canonical Gate Mark) is still only on
@@ -59,5 +64,5 @@ blocks it sealed (slot index = block's slot mod 8).
 
 ## Ship (owner runs; see the session report for the full receipt)
 
-`npm test` (84/84), `deploy-explorer.ps1` from this worktree, `node scripts-check-network.mjs`, `node scripts-smoke.mjs`.
+`npm test` (89/89), `deploy-explorer.ps1` from this worktree, `node scripts-check-network.mjs`, `node scripts-smoke.mjs`.
 Rollback: `npx wrangler rollback 58b825cc-edc8-4a77-8d92-5aa646cfa722 --name unykorn-chain-explorer`.

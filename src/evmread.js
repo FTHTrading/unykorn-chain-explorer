@@ -34,20 +34,28 @@ export async function evmRead(env, window = 24, fetchFn = fetch) {
   if (!origin || !secret) return { ok: false, reason: REASON.not_set_up };
   try {
     const [chainId, headHex, set] = await batch(origin, secret, [["eth_chainId"], ["eth_blockNumber"], ["qbft_getValidatorsByBlockNumber", ["latest"]]], fetchFn);
-    if (typeof chainId !== "string" || parseInt(chainId, 16) !== EVM_CHAIN_ID) return { ok: false, reason: REASON.wrong_chain };
+    if (typeof chainId !== "string" || !QTY.test(chainId) || parseInt(chainId, 16) !== EVM_CHAIN_ID) return { ok: false, reason: REASON.wrong_chain };
     if (typeof headHex !== "string" || !QTY.test(headHex)) throw new Error("no answer");
     if (!Array.isArray(set) || !set.length || !set.every((a) => typeof a === "string" && ADDR.test(a))) throw new Error("no answer");
+    const members = set.map((a) => a.toLowerCase());
+    if (new Set(members).size !== members.length) throw new Error("no answer"); // a validator listed twice is not a set
     const head = parseInt(headHex, 16);
     const proposers = {};
     let read = 0;
     if (window > 0) {
       const nums = Array.from({ length: Math.min(window, head + 1) }, (_, i) => head - i);
       for (let i = 0; i < nums.length; i += MAX_BATCH) {
-        const blocks = await batch(origin, secret, nums.slice(i, i + MAX_BATCH).map((n) => ["eth_getBlockByNumber", ["0x" + n.toString(16), false]]), fetchFn);
-        for (const b of blocks) if (b && typeof b.miner === "string" && ADDR.test(b.miner)) { const m = b.miner.toLowerCase(); proposers[m] = (proposers[m] || 0) + 1; read++; }
+        const asked = nums.slice(i, i + MAX_BATCH);
+        const blocks = await batch(origin, secret, asked.map((n) => ["eth_getBlockByNumber", ["0x" + n.toString(16), false]]), fetchFn);
+        blocks.forEach((b, k) => {
+          // Count a block only if it is the one that was asked for (so one block cannot be counted twice).
+          if (!b || typeof b.miner !== "string" || !ADDR.test(b.miner) || typeof b.number !== "string" || !QTY.test(b.number) || parseInt(b.number, 16) !== asked[k]) return;
+          const m = b.miner.toLowerCase(); proposers[m] = (proposers[m] || 0) + 1; read++;
+        });
       }
+      if (read === 0) throw new Error("no answer"); // blocks were asked for and none came back: not a read
     }
-    return { ok: true, head, set: set.map((a) => a.toLowerCase()), proposers, window: read };
+    return { ok: true, head, set: members, proposers, window: read };
   } catch {
     return { ok: false, reason: REASON.no_answer };
   }

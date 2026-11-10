@@ -128,3 +128,24 @@ test("places are counted plainly: 3 cloud regions, 2 providers, 5 machines, 2 me
   const rows = buildNodes({ evm: liveEvm(), uny: liveUny() });
   assert.match(rows[0].host, /one Oracle Cloud machine/i);
 });
+
+// Review 2026-11-10 (I-1, M-1): the session list is the only thing that ties an authority to an account. Without a clean
+// one (missing, another length, a repeated account) no node may be published as "live", "not in set" or "not yet matched".
+test("no usable session list: node rows fall back to the documented pairing, nothing is guessed from Aura keys", () => {
+  const dup = session.slice(); dup[7] = dup[6];
+  for (const [what, bad] of [["missing", []], ["null", null], ["one short", session.slice(0, 7)], ["one long", session.concat([session[0]])], ["repeated account", dup]]) {
+    const rows = buildNodes({ evm: { ok: false }, uny: { ok: true, aura, session: bad, produced: { 0: 1 }, window: 12 } });
+    assert.equal(rows.length, 8, what + ": eight named rows, no extras");
+    assert.ok(rows.every((r) => r.uny_source === "documented" && r.uny_role === "validator" && r.uny_status === "unknown" && r.uny_index === null), what);
+    assert.ok(!rows.some((r) => r.region_key === UNMATCHED.region_key || r.uny_status === "not in set"), what);
+    // The number of authorities is still a live read (the Aura set itself answered).
+    assert.equal(validatorCounts({ evm: { ok: false }, uny: { ok: true, aura, session: bad } }).uny.validators, 8, what);
+  }
+});
+
+test("live validator count always equals the rows marked validator", () => {
+  const rows = buildNodes({ evm: liveEvm(), uny: liveUny() });
+  const c = validatorCounts({ evm: liveEvm(), uny: liveUny() });
+  assert.equal(rows.filter((r) => r.uny_role === "validator" && r.uny_source === "live").length, c.uny.validators);
+  assert.equal(rows.filter((r) => r.evm_role === "validator" && r.evm_source === "live").length, c.evm.validators);
+});

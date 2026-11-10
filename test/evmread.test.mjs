@@ -98,3 +98,35 @@ test("a block the gateway cannot return is skipped, not counted", async () => {
   assert.equal(Object.values(r.proposers).reduce((x, y) => x + y, 0), 23);
   assert.equal(r.window, 23);
 });
+
+// Review 2026-11-10 (M-2, M-3, M-5): a broken or hostile origin answer must not become a published number.
+test("a repeated validator, a junk chain id or a redirect is refused", async () => {
+  const twice = EVM.validators.concat([EVM.validators[0].toUpperCase().replace("0X", "0x")]);
+  for (const [{ fetchFn }, want] of [
+    [rail({ validators: twice }), "the record chain gateway did not answer"],
+    [rail({ chainId: "0x91d4-not-a-number" }), "the gateway answered for a different chain"],
+    [rail({ status: 301 }), "the record chain gateway did not answer"],
+  ]) {
+    const r = await evmRead(ENV, 24, fetchFn);
+    assert.equal(r.ok, false); assert.equal(r.reason, want);
+  }
+});
+
+test("only the block that was asked for is counted; no blocks at all is not a read", async () => {
+  const { fetchFn } = rail();
+  const sameBlock = async (url, init) => {
+    const res = await fetchFn(url, init); const list = await res.json();
+    return new Response(JSON.stringify(list.map((x) => (x.result && x.result.miner ? { ...x, result: EVM.blocks[0] } : x))), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const one = await evmRead(ENV, 24, sameBlock);
+  assert.equal(one.ok, true);
+  assert.equal(one.window, 1, "the same block returned 24 times counts once");
+  assert.deepEqual(Object.values(one.proposers), [1]);
+  const noBlocks = async (url, init) => {
+    const res = await fetchFn(url, init); const list = await res.json();
+    return new Response(JSON.stringify(list.map((x) => (x.result && x.result.miner ? { ...x, result: null } : x))), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  const none = await evmRead(ENV, 24, noBlocks);
+  assert.equal(none.ok, false);
+  assert.equal(none.reason, "the record chain gateway did not answer");
+});

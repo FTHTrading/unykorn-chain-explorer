@@ -67,8 +67,13 @@ export function buildNodes({ evm, uny }) {
   const evmLive = !!(evm && evm.ok && Array.isArray(evm.set));
   const evmSet = evmLive ? lower(evm.set) : null;
   const proposers = evmLive ? Object.fromEntries(Object.entries(evm.proposers || {}).map(([k, v]) => [k.toLowerCase(), v])) : {};
-  const unyLive = !!(uny && uny.ok && Array.isArray(uny.aura) && uny.aura.length);
-  const session = unyLive ? (Array.isArray(uny.session) && uny.session.length === uny.aura.length ? uny.session : uny.aura) : null;
+  // The Session validator list is the only thing that ties an authority to an account. Rows are "live" only with a clean
+  // one: same length as the Aura set, no account twice. Otherwise the rows show the documented pairing; an Aura key is
+  // never used as a stand-in for an account.
+  const auraLive = !!(uny && uny.ok && Array.isArray(uny.aura) && uny.aura.length);
+  const sessionOk = auraLive && Array.isArray(uny.session) && uny.session.length === uny.aura.length && new Set(uny.session.map((k) => String(k).toLowerCase())).size === uny.session.length;
+  const unyLive = auraLive && sessionOk;
+  const session = unyLive ? uny.session : null;
   const accounts = unyLive ? session.map((k) => ss58Encode(k)) : null;
   const produced = unyLive ? uny.produced || {} : {};
 
