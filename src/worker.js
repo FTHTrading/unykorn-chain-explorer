@@ -1,7 +1,7 @@
 // proof.unykorn.org — public, read-only view of UnyKorn Chain records. No logins, no writes, no personal data.
 import { chainHealthOf } from "./health.js";
 import { cleanRef, publicBatch, publicCheckpoint, verifyAllowed, STREAM_LABEL, chainOf, PUBLIC_VERIFY_STREAMS, registryOf } from "./queries.js";
-import { fetchRail } from "./rail.js";
+import { fetchRail, fetchOutsideSplit } from "./rail.js";
 import { screen, UNY_ORIGIN } from "./unyrpc.js";
 import { fetchListings } from "./listings.js";
 import { badgeSvg, OWN, EXTERNAL, BADGE_HEADERS } from "./badges.js";
@@ -9,6 +9,7 @@ import { shapeReceipts, shapeAnchors } from "./live.js";
 import { shapeBlock, avgBlockSeconds, producedByAuthority } from "./network.js";
 import { decodeKeyList, storageKey } from "./scale.js";
 import { buildNodes, validatorCounts, REGIONS, DOCUMENTED } from "./nodes.js";
+import { evmRead } from "./evmread.js";
 
 function json(data, status = 200, maxAge = 60) {
   return new Response(JSON.stringify(data), {
@@ -23,7 +24,7 @@ async function kv(env, k) {
   try { return { value: JSON.parse(row.v), at: row.at }; } catch { return null; }
 }
 
-async function overview(env) {
+async function overview(env, ctx) {
   const [hb, stats, batches, checkpoints, evmHead] = await Promise.all([
     kv(env, "chain_heartbeat"),
     // Records = distinct items (a few receipts were written twice during setup; count each once).
@@ -34,7 +35,7 @@ async function overview(env) {
   ]);
   const health = chainHealthOf(hb, Date.now());
   const reg = registryOf(evmHead);
-  const evm = await evmRead(env, 0);
+  const evm = await evmCached(env, ctx);
   return json({
     chain: { name: "UnyKorn Chain", chain_id: 37332, consensus: "QBFT", validators: evm.ok ? evm.set.length : null, validators_source: evm.ok ? "live" : "unavailable", validators_documented: DOCUMENTED.evm_validators, validators_documented_as_of: DOCUMENTED.as_of, regions: REGIONS.length, registry: reg.registry, previous_registries: reg.previous, checkpoint_wallet: "0x1615Aa2A098f1CcdFeEb1b75e3B60960f20Eb75B" },
     health: { ok: health.ok, reason: health.reason, height: health.height ?? null },
@@ -142,43 +143,29 @@ async function unyBatch(calls) {
   return out;
 }
 
-// EVM record chain (Besu QBFT, chainId 37332) read: validator set and the proposers of the last `window` blocks.
-// Besu's RPC is reachable only on the private network today; EVM_RPC (wrangler var) names a gateway when one exists.
-// Without it, this returns { ok: false } and every EVM figure is reported as unavailable, never as a fixed number.
-async function evmBatch(url, calls) {
-  const body = calls.map((c, i) => ({ jsonrpc: "2.0", id: i, method: c[0], params: c[1] || [] }));
-  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
-  if (!r.ok) throw new Error("EVM RPC answered " + r.status);
-  const j = await r.json();
-  const byId = new Map((Array.isArray(j) ? j : [j]).map((x) => [x.id, x]));
-  return body.map((c) => { const x = byId.get(c.id); if (!x || x.error) throw new Error((x && x.error && x.error.message) || "no answer"); return x.result; });
-}
-async function evmRead(env, window = 24) {
-  const url = env && env.EVM_RPC;
-  if (!url) return { ok: false, reason: "no public EVM RPC configured (EVM_RPC)" };
-  try {
-    const [chainId, headHex, set] = await evmBatch(url, [["eth_chainId"], ["eth_blockNumber"], ["qbft_getValidatorsByBlockNumber", ["latest"]]]);
-    if (parseInt(chainId, 16) !== 37332) throw new Error("unexpected chain id " + chainId);
-    const head = parseInt(headHex, 16);
-    const proposers = {};
-    if (window > 0) {
-      const nums = Array.from({ length: Math.min(window, head + 1) }, (_, i) => head - i);
-      const blocks = await evmBatch(url, nums.map((n) => ["eth_getBlockByNumber", ["0x" + n.toString(16), false]]));
-      for (const b of blocks) if (b && b.miner) { const m = b.miner.toLowerCase(); proposers[m] = (proposers[m] || 0) + 1; }
-    }
-    return { ok: true, head, set: set.map((a) => a.toLowerCase()), proposers, window };
-  } catch (e) { return { ok: false, reason: String(e.message || e).slice(0, 120) }; }
+// EVM record chain (Besu QBFT, chainId 37332): validator set and the proposers of the last 24 blocks, read through the
+// rail's read-only proxy (src/evmread.js). One read serves every visitor for 30 seconds; a failed read is remembered for
+// 15 seconds so a sick origin is not hammered. The feed then says "unavailable" and gives the documented figure and date.
+const EVM_WINDOW = 24;
+async function evmCached(env, ctx) {
+  const cache = caches.default;
+  const key = new Request("https://chain.unykorn.ai/api/evm-read-cache-v1");
+  try { const hit = await cache.match(key); if (hit) return await hit.json(); } catch { /* fall through to a fresh read */ }
+  const evm = await evmRead(env, EVM_WINDOW);
+  const put = cache.put(key, new Response(JSON.stringify(evm), { headers: { "content-type": "application/json", "cache-control": "public, max-age=" + (evm.ok ? 30 : 15) } })).catch(() => {});
+  if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put);
+  return evm;
 }
 
 // Network page (chain.unykorn.ai/network): latest blocks, finality, validators and nodes of both chains, record batches, Base checkpoints.
 async function network(env, ctx) {
   const cache = caches.default;
-  const key = new Request("https://chain.unykorn.ai/api/network-cache-v2");
+  const key = new Request("https://chain.unykorn.ai/api/network-cache-v3");
   const hit = await cache.match(key);
   if (hit) return hit;
   const N = 12;
   let chain = null, uny = { ok: false };
-  const evmPromise = evmRead(env, 24);
+  const evmPromise = evmCached(env, ctx);
   try {
     const [head, finHash, health, version, props, genesis, name, auraHex, sessionHex] = await unyBatch([
       ["chain_getHeader"], ["chain_getFinalizedHead"], ["system_health"], ["state_getRuntimeVersion"], ["system_properties"], ["chain_getBlockHash", [0]], ["system_chain"],
@@ -258,14 +245,25 @@ async function listings(ctx) {
   return res;
 }
 
+// Who the rail's "external" receipts came from (src/rail.js): read from the rail's public feed, kept for 10 minutes.
+// null when the feed could not be read to the end; the home tile then shows the rail's own figure and says what it includes.
+async function outsideSplitCached(ctx) {
+  const cache = caches.default;
+  const key = new Request("https://chain.unykorn.ai/api/outside-split-cache-v1");
+  try { const hit = await cache.match(key); if (hit) return await hit.json(); } catch { /* fresh read */ }
+  const split = await fetchOutsideSplit();
+  if (split) { const put = cache.put(key, new Response(JSON.stringify(split), { headers: { "content-type": "application/json", "cache-control": "public, max-age=600" } })).catch(() => {}); if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(put); }
+  return split;
+}
+
 // Combined live figures for the investor site (chain.unykorn.ai): rail + chain. Cached 60 s at the edge.
 async function site(env, ctx) {
   const cache = caches.default;
-  const key = new Request("https://chain.unykorn.ai/api/site-cache-v3");
+  const key = new Request("https://chain.unykorn.ai/api/site-cache-v4");
   const hit = await cache.match(key);
   if (hit) return hit;
   const [rail, hb, stats, cp, agents, uny] = await Promise.all([
-    fetchRail(),
+    outsideSplitCached(ctx).then((split) => fetchRail(fetch, split)),
     kv(env, "chain_heartbeat"),
     env.DB.prepare("SELECT stream, count(*) AS batches FROM anchors GROUP BY stream").all(),
     env.DB.prepare("SELECT block, base_tx, base_block, at FROM checkpoints ORDER BY block DESC LIMIT 1").first(),
@@ -320,7 +318,7 @@ export default {
     }
     if (request.method !== "GET" && request.method !== "HEAD") return json({ error: "read only" }, 405, 0);
     try {
-      if (url.pathname === "/api/overview") return await overview(env);
+      if (url.pathname === "/api/overview") return await overview(env, ctx);
       if (url.pathname.startsWith("/badge/")) return await badge(env, ctx, url);
       if (url.pathname === "/api/site") return await site(env, ctx);
       if (url.pathname === "/api/listings") return await listings(ctx);

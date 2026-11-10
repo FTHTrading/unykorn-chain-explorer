@@ -67,7 +67,7 @@ test("every EVM address in the runbooks maps to exactly one node", () => {
   assert.equal(new Set(NODES.map((n) => n.evm_address)).size, 8);
   assert.deepEqual([...new Set(NODES.map((n) => n.provider))].sort(), [...PROVIDERS].sort());
   assert.equal(DOCUMENTED.evm_validators, 6);
-  assert.equal(DOCUMENTED.uny_validators, 5);
+  assert.equal(DOCUMENTED.uny_validators, 8); // 5 on 2026-10-11; eight since the three further AWS authorities joined (re-checked 2026-11-10)
   assert.equal(NODES.filter((n) => n.evm_role === "validator").length, 6);
 });
 
@@ -78,13 +78,13 @@ test("live EVM set and proposers drive roles and status; nothing is green withou
   const by = Object.fromEntries(nodes.map((n) => [n.name, n]));
   assert.equal(by["oracle-n1"].evm_role, "validator"); assert.equal(by["oracle-n1"].evm_status, "proposing"); assert.equal(by["oracle-n1"].evm_blocks, 4);
   assert.equal(by["oracle-n2"].evm_role, "validator"); assert.equal(by["oracle-n2"].evm_status, "in set, no block in window");
-  assert.equal(by["oracle-n3"].evm_role, "follower"); assert.equal(by["oracle-n3"].evm_status, "unknown");
+  assert.equal(by["oracle-n3"].evm_role, "follower"); assert.equal(by["oracle-n3"].evm_status, "not in set");
   assert.equal(by["aws-euw1b"].evm_status, "proposing");
   // UNY: Aura index i <-> Session validator i; Oracle accounts are their own Aura keys, the AWS account is separate.
   assert.equal(by["oracle-n1"].uny_role, "validator"); assert.equal(by["oracle-n1"].uny_account, ss58Encode(decodeKeyList(AURA_HEX)[0])); assert.equal(by["oracle-n1"].uny_status, "proposing");
   assert.equal(by["oracle-n2"].uny_status, "in set, no block in window");
   assert.equal(by["aws-use1"].uny_role, "validator"); assert.equal(by["aws-use1"].uny_account, UNY_USE1_ACCOUNT); assert.equal(by["aws-use1"].uny_status, "proposing"); assert.equal(by["aws-use1"].uny_blocks, 2);
-  assert.equal(by["aws-use1b"].uny_role, "follower"); assert.equal(by["aws-use1b"].uny_status, "unknown");
+  assert.equal(by["aws-use1b"].uny_role, "follower"); assert.equal(by["aws-use1b"].uny_status, "not in set");
   assert.equal(by["oracle-n1"].status, "proposing");
   assert.equal(by["aws-use1b"].status, "in set, no block in window", "EVM validator without a block, UNY follower: not green, not unknown");
   assert.equal(by["oracle-n2"].status, "in set, no block in window");
@@ -95,15 +95,15 @@ test("when the EVM RPC is unreachable every EVM status is unknown and roles fall
   const nodes = buildNodes({ evm: { ok: false }, uny: { ok: false } });
   assert.ok(nodes.every((n) => n.evm_status === "unknown" && n.uny_status === "unknown" && n.status === "unknown"));
   assert.equal(nodes.filter((n) => n.evm_role === "validator").length, 6);
-  assert.equal(nodes.filter((n) => n.uny_role === "validator").length, 5);
+  assert.equal(nodes.filter((n) => n.uny_role === "validator").length, 8);
   assert.ok(nodes.every((n) => n.evm_source === "documented" && n.uny_source === "documented"));
 });
 
-test("a validator that joins the live set but is not in the registry still shows up, as an unnamed node", () => {
+test("a validator that joins the live set but is not in the registry still shows up, labelled not yet matched", () => {
   const extra = "0x00000000000000000000000000000000000000aa";
   const nodes = buildNodes({ evm: { ok: true, set: [extra], proposers: { [extra]: 1 }, window: 24 }, uny: { ok: false } });
   const u = nodes.find((n) => n.evm_address === extra);
-  assert.ok(u); assert.equal(u.name, "unregistered-" + extra.slice(2, 10)); assert.equal(u.evm_role, "validator"); assert.equal(u.provider, "unknown");
+  assert.ok(u); assert.equal(u.name, "unmatched-evm-" + extra.slice(2, 10)); assert.equal(u.evm_role, "validator"); assert.equal(u.provider, "not yet matched");
   // Registry validators that fell out of the live set are followers, not validators.
   assert.equal(nodes.find((n) => n.name === "oracle-n1").evm_role, "follower");
 });

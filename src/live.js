@@ -2,7 +2,7 @@
 // Receipts are labelled honestly: anything the rail classes as internal is shown as "UnyKorn test", never as a customer.
 // Wallets that pay every seller on the market once to map it (revenue forensics 2026-10-10). Matched on the feed's
 // shortened form "0xabcd…wxyz" by prefix (and suffix where known). They are shown as automated buyers, not customers.
-export const CRAWLERS = [["0xec2a", "d034"], ["0xc9c7", "1670"], ["0x4c29", "9499"], ["0x6a0b", null]];
+export const CRAWLERS = [["0xec2a", "d034"], ["0xc9c7", "1670"], ["0x4c29", "9494"], ["0x6a0b", null]];
 export function isCrawler(payer) {
   const p = String(payer || "").toLowerCase();
   return CRAWLERS.some(([pre, suf]) => p.startsWith(pre) && (!suf || p.endsWith(suf)));

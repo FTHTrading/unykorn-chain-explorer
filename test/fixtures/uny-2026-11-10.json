@@ -1,0 +1,152 @@
+{
+ "source": "UnyKorn Chain Beta over rpc.unykorn.org/uny-beta (read-only) and keystore file names + node journals on the nine hosts/processes, 2026-11-10",
+ "read_at": "2026-11-10T18:24:19.352Z",
+ "best": 441790,
+ "spec": "unykorn 101",
+ "genesis": "0x62592c99f79010258783eb5e0641850476e017d8d432ab3bb960e2d9c7f1997d",
+ "properties": {
+  "ss58Format": 42,
+  "tokenDecimals": 12,
+  "tokenSymbol": "UNY"
+ },
+ "aura_hex": "0x20081ed8e5c844cb4e17df058a887027e605dacb4c86c8f21f8aadd94cea72697e9a53e91f2c35599d2e486930bd592b3d760e5bed1a405e5c1cb2a41040ec7d0f4a522c72429cd5b79d776fe27e76893bf7c1d2d4991a764887b9d59b86f1c86cbc7db8a8569dd3b2bf292ac572b9a08050df9e0c95b50ff5944e29b77e629965b05ba39e8c04c9f9c4d80090ce072a25f13ed323986ca244479582580f2efc708ebe448f02f78e989c2db7c02455bf8fcb3c7250c5cae5f8a617ba3b61ae477a4a76ba2b5ea77ca2b9cf89be08acb9830064dc5c682a527ba7fd167c19032568ae93b5674c3d6744f80a85bf3e928bb276c8db272fe515ba83352883f7a3ba3a",
+ "session_hex": "0x20081ed8e5c844cb4e17df058a887027e605dacb4c86c8f21f8aadd94cea72697e9a53e91f2c35599d2e486930bd592b3d760e5bed1a405e5c1cb2a41040ec7d0f4a522c72429cd5b79d776fe27e76893bf7c1d2d4991a764887b9d59b86f1c86cbc7db8a8569dd3b2bf292ac572b9a08050df9e0c95b50ff5944e29b77e629965d4626de6140a61829c4b81266f918e6b16673e51829f47cebc36cb30ec8144360e131e48e901654c5af8eecf753fa8ae3fe132d031a8e467c136e2a83b6ed32a929b2c50efeda6a04b7792bd6d57326938eabbecbba632b2d132f7fa8f94251af67ebdb422522bd7aae56f7f58b4694511ca9f0da022e9b97c8f6e1b2c983f72",
+ "grandpa_hex": "0x20c23b359d9ce4bc53e4ba5290865a1d4669d9103e17db2a6c75a0acd3a86e68000100000000000000c33049aff823a9cf74c75fb4501f1807a0bb13dd7e0c7f477a9a01a62fcdecde0100000000000000e45a29219de353705b1b90f9f3730c228a26c61ea01a6f95d3e51e9f28be36ba0100000000000000737403c9c86f42141a05bcd40ca2156417b2b7b72f22aa9add6c9e6b3164257e0100000000000000bf05ddd19e251a7c1bab20ad532650bae1e7c2aac8dbc7ccc365dd99f712842601000000000000000fb98f263668c61e59c527ab445b1a6fddccc088b625559efa00e324c7056d2c01000000000000006b925adf3b34ac7f53a2cd8ceb1245487e1c146fff33211a0840573fd3a29515010000000000000096ffa02eb329830eb6223bd06850d9e3967d51438e9da417cc3134f8bc21b16c0100000000000000",
+ "session": [
+  {
+   "index": 0,
+   "account": "5CFMQNbP1aF28LigV3PzDvotkJDopakcJhu5PKecrtQzeuMb",
+   "next_aura": "0x081ed8e5c844cb4e17df058a887027e605dacb4c86c8f21f8aadd94cea72697e",
+   "next_grandpa": "0xc23b359d9ce4bc53e4ba5290865a1d4669d9103e17db2a6c75a0acd3a86e6800"
+  },
+  {
+   "index": 1,
+   "account": "5FZ4A7zrSiGwKd34SXxtVRhhdX45LbhkiP3DuoDLba6d2AnE",
+   "next_aura": "0x9a53e91f2c35599d2e486930bd592b3d760e5bed1a405e5c1cb2a41040ec7d0f",
+   "next_grandpa": "0xc33049aff823a9cf74c75fb4501f1807a0bb13dd7e0c7f477a9a01a62fcdecde"
+  },
+  {
+   "index": 2,
+   "account": "5Dk9p1SUM7GxMJvw4FMyRYsydvvfC7ZbVcaznWsGpnn2ZtcS",
+   "next_aura": "0x4a522c72429cd5b79d776fe27e76893bf7c1d2d4991a764887b9d59b86f1c86c",
+   "next_grandpa": "0xe45a29219de353705b1b90f9f3730c228a26c61ea01a6f95d3e51e9f28be36ba"
+  },
+  {
+   "index": 3,
+   "account": "5GKrCvyguLRG8kEDcz6LCKX5qEWKa9fToFW73BvYqJoLUJXQ",
+   "next_aura": "0xbc7db8a8569dd3b2bf292ac572b9a08050df9e0c95b50ff5944e29b77e629965",
+   "next_grandpa": "0x737403c9c86f42141a05bcd40ca2156417b2b7b72f22aa9add6c9e6b3164257e"
+  },
+  {
+   "index": 4,
+   "account": "5GsBFMcqdJ2suMWwi4YBBMF98eEt8dHvMyEoAbCEDYHeEtSM",
+   "next_aura": "0xb05ba39e8c04c9f9c4d80090ce072a25f13ed323986ca244479582580f2efc70",
+   "next_grandpa": "0xbf05ddd19e251a7c1bab20ad532650bae1e7c2aac8dbc7ccc365dd99f7128426"
+  },
+  {
+   "index": 5,
+   "account": "5CPACxA1t6RqzEMSFAyB78shEzNjjdgJBsMZ52XNdU8Tjy2V",
+   "next_aura": "0x8ebe448f02f78e989c2db7c02455bf8fcb3c7250c5cae5f8a617ba3b61ae477a",
+   "next_grandpa": "0x0fb98f263668c61e59c527ab445b1a6fddccc088b625559efa00e324c7056d2c"
+  },
+  {
+   "index": 6,
+   "account": "5FNvwj7T9mkdxsbSbi8eSBi6M6XHbeW8wBbedYaJZAdomkpy",
+   "next_aura": "0x4a76ba2b5ea77ca2b9cf89be08acb9830064dc5c682a527ba7fd167c19032568",
+   "next_grandpa": "0x6b925adf3b34ac7f53a2cd8ceb1245487e1c146fff33211a0840573fd3a29515"
+  },
+  {
+   "index": 7,
+   "account": "5HduHasbdwpTNPbUcQDUQpNTsCa1LBToNvzRQnB4zywXqybu",
+   "next_aura": "0xae93b5674c3d6744f80a85bf3e928bb276c8db272fe515ba83352883f7a3ba3a",
+   "next_grandpa": "0x96ffa02eb329830eb6223bd06850d9e3967d51438e9da417cc3134f8bc21b16c"
+  }
+ ],
+ "hosts": [
+  {
+   "node": "oracle-n1",
+   "host": "unykorn-rail-01 (Oracle Cloud us-ashburn-1), uny-validator@1",
+   "aura": "081ed8e5c844cb4e17df058a887027e605dacb4c86c8f21f8aadd94cea72697e",
+   "grandpa": "c23b359d9ce4bc53e4ba5290865a1d4669d9103e17db2a6c75a0acd3a86e6800",
+   "sealed": [
+    441771,
+    441779
+   ]
+  },
+  {
+   "node": "oracle-n2",
+   "host": "unykorn-rail-01 (Oracle Cloud us-ashburn-1), uny-validator@2",
+   "aura": "9a53e91f2c35599d2e486930bd592b3d760e5bed1a405e5c1cb2a41040ec7d0f",
+   "grandpa": "c33049aff823a9cf74c75fb4501f1807a0bb13dd7e0c7f477a9a01a62fcdecde",
+   "sealed": [
+    441772,
+    441780
+   ]
+  },
+  {
+   "node": "oracle-n3",
+   "host": "unykorn-rail-01 (Oracle Cloud us-ashburn-1), uny-validator@3",
+   "aura": "4a522c72429cd5b79d776fe27e76893bf7c1d2d4991a764887b9d59b86f1c86c",
+   "grandpa": "e45a29219de353705b1b90f9f3730c228a26c61ea01a6f95d3e51e9f28be36ba",
+   "sealed": [
+    441773,
+    441781
+   ]
+  },
+  {
+   "node": "oracle-n4",
+   "host": "unykorn-rail-01 (Oracle Cloud us-ashburn-1), uny-validator@4",
+   "aura": "bc7db8a8569dd3b2bf292ac572b9a08050df9e0c95b50ff5944e29b77e629965",
+   "grandpa": "737403c9c86f42141a05bcd40ca2156417b2b7b72f22aa9add6c9e6b3164257e",
+   "sealed": [
+    441774,
+    441782
+   ]
+  },
+  {
+   "node": "aws-use1",
+   "host": "unykorn-node-use1 (AWS us-east-1c), uny-aws1",
+   "aura": "b05ba39e8c04c9f9c4d80090ce072a25f13ed323986ca244479582580f2efc70",
+   "grandpa": "bf05ddd19e251a7c1bab20ad532650bae1e7c2aac8dbc7ccc365dd99f7128426",
+   "sealed": [
+    441783,
+    441791,
+    441799
+   ],
+   "note": "the keystore also holds one spare, unregistered Aura + GRANDPA pair"
+  },
+  {
+   "node": "aws-euw1",
+   "host": "unykorn-node-euw1 (AWS eu-west-1a), uny-euw1",
+   "aura": "8ebe448f02f78e989c2db7c02455bf8fcb3c7250c5cae5f8a617ba3b61ae477a",
+   "grandpa": "0fb98f263668c61e59c527ab445b1a6fddccc088b625559efa00e324c7056d2c",
+   "sealed": [
+    441784,
+    441792,
+    441800
+   ]
+  },
+  {
+   "node": "aws-use1b",
+   "host": "unykorn-node-use1b (AWS us-east-1a), uny-use1b",
+   "aura": "4a76ba2b5ea77ca2b9cf89be08acb9830064dc5c682a527ba7fd167c19032568",
+   "grandpa": "6b925adf3b34ac7f53a2cd8ceb1245487e1c146fff33211a0840573fd3a29515",
+   "sealed": [
+    441777,
+    441785,
+    441793
+   ]
+  },
+  {
+   "node": "aws-euw1b",
+   "host": "unykorn-node-euw1b (AWS eu-west-1b), uny-euw1b",
+   "aura": "ae93b5674c3d6744f80a85bf3e928bb276c8db272fe515ba83352883f7a3ba3a",
+   "grandpa": "96ffa02eb329830eb6223bd06850d9e3967d51438e9da417cc3134f8bc21b16c",
+   "sealed": [
+    441778,
+    441786,
+    441794
+   ]
+  }
+ ]
+}

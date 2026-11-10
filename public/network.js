@@ -15,13 +15,13 @@
   function setTick(id, text) { const b = $(id); if (b.textContent !== text && b.textContent !== "–") { b.classList.add("tick"); setTimeout(() => b.classList.remove("tick"), 1200); } b.textContent = text; }
   // Status word -> pill. Only a block of the node's own in the window earns the green.
   function statusPill(s) {
-    const cls = s === "proposing" ? "fin" : s === "unknown" ? "unk" : "pend";
-    return el("span", "st " + cls, s === "proposing" ? "Proposing" : s === "unknown" ? "Unknown" : "In set · no block in window");
+    const cls = s === "proposing" ? "fin" : s === "unknown" || s === "not in set" ? "unk" : "pend";
+    return el("span", "st " + cls, s === "proposing" ? "Proposing" : s === "unknown" ? "Could not be read" : s === "not in set" ? "Not a validator" : "In set · no block in window");
   }
   function rolePill(role, source) {
     const span = el("span", "role " + role, role === "validator" ? "Validator" : role === "follower" ? "Follower" : "–");
-    if (source === "documented" && role !== "none") span.title = "From the operations runbook, not a live read";
-    if (source === "documented" && role !== "none") span.append(document.createTextNode(" ·doc"));
+    if (source === "documented" && role !== "none") span.title = "Live read failed; this is the role at the last check";
+    if (source === "documented" && role !== "none") span.append(document.createTextNode(" · documented"));
     return span;
   }
 
@@ -31,9 +31,9 @@
     if (counts) {
       const u = counts.uny, e = counts.evm;
       $("sVal").textContent = u.validators != null ? num(u.validators) : num(u.documented);
-      $("sValSrc").textContent = u.validators != null ? "read live · Aura + GRANDPA" : "documented " + u.documented_as_of + " · live read unavailable";
+      $("sValSrc").textContent = u.validators != null ? "read live · Aura + GRANDPA" : "documented " + u.documented_as_of + " · could not be read live just now";
       $("sEvmVal").textContent = e.validators != null ? num(e.validators) : num(e.documented);
-      $("sEvmValSrc").textContent = e.validators != null ? "read live · Besu QBFT, chain 37332" : "documented " + e.documented_as_of + " · no public EVM RPC yet";
+      $("sEvmValSrc").textContent = e.validators != null ? "read live · Besu QBFT, chain 37332" : "documented " + e.documented_as_of + " · could not be read live just now";
     }
     if (!c || !c.ok) return;
     setTick("sBest", "#" + num(c.best));
@@ -68,15 +68,18 @@
   // UNY authorities table: one row per live Aura authority, joined to the node that holds its account.
   function renderAuthorities(c, nodes) {
     const vb = $("valRows"); vb.replaceChildren();
-    if (!c || !c.ok || !Array.isArray(c.authorities)) { const tr = el("tr"); const td = cell("Authorities could not be read.", "mini"); td.colSpan = 5; tr.append(td); vb.append(tr); return; }
+    if (!c || !c.ok || !Array.isArray(c.authorities)) { const tr = el("tr"); const td = cell("Authorities could not be read.", "mini"); td.colSpan = 6; tr.append(td); vb.append(tr); return; }
     for (let i = 0; i < c.authorities.length; i++) {
       const mine = (c.blocks || []).filter((b) => b.validator === i + 1);
-      const node = (nodes || []).find((n) => n.uny_index === i) || null;
+      // The feed matches each node to its session account and gives the node that account's live index.
+      const node = (nodes || []).find((n) => n.uny_role === "validator" && n.uny_account && n.uny_index === i) || null;
       const tr = el("tr");
       const n = el("td"); n.append(el("span", "vdot v" + (i + 1))); n.append(document.createTextNode("Authority " + (i + 1))); tr.append(n);
       const acct = node && node.uny_account ? node.uny_account : c.authorities[i];
       const a = cell(short(acct, 8, 6), "mono"); a.title = acct; tr.append(a);
-      tr.append(cell(node ? node.label + " · " + node.provider : "–"));
+      const matched = !!node && node.region_key !== "unmatched";
+      const where = cell(matched ? node.label + " · " + node.provider : "Not yet matched to a host"); if (node && node.host) where.title = node.host; tr.append(where);
+      const pair = cell(!matched ? "not yet matched" : node.uny_key_current ? "Yes · " + String(node.uny_pairing || "").split(" (")[0] : "Key changed since the last check"); if (node && node.uny_pairing) pair.title = node.uny_pairing; tr.append(pair);
       tr.append(cell(num(mine.length), "r mono"));
       tr.append(cell(mine[0] ? "#" + num(mine[0].number) + " · " + ago(mine[0].time) : "–"));
       vb.append(tr);
@@ -86,14 +89,14 @@
   // Nodes table grouped by region. Everything here comes from /api/network's nodes array.
   function renderNodes(nodes, regions, counts) {
     const body = $("nodeRows"); body.replaceChildren();
-    const groups = (regions || []).concat([{ key: "unknown", label: "Unregistered" }]);
+    const groups = (regions || []).concat([{ key: "unmatched", label: "Not yet matched to a host" }]);
     for (const g of groups) {
       const rows = (nodes || []).filter((n) => n.region_key === g.key);
       if (!rows.length) continue;
       const head = el("tr", "region"); const td = cell(g.label + " · " + rows.length + " node" + (rows.length === 1 ? "" : "s")); td.colSpan = 7; head.append(td); body.append(head);
       for (const n of rows) {
         const tr = el("tr");
-        const name = cell(n.label || n.name); name.title = n.name; tr.append(name);
+        const name = cell(n.label || n.name); name.title = n.host || n.name; tr.append(name);
         tr.append(cell(n.provider + " · " + n.region));
         const er = el("td"); er.append(rolePill(n.evm_role, n.evm_source)); if (n.evm_blocks != null) er.append(document.createTextNode(" " + n.evm_blocks + " blk")); tr.append(er);
         const ea = cell(n.evm_address ? short(n.evm_address, 8, 6) : "–", "mono"); ea.title = n.evm_address || ""; tr.append(ea);
@@ -104,14 +107,15 @@
       }
     }
     if (!body.children.length) { const tr = el("tr"); const td = cell("No node data.", "mini"); td.colSpan = 7; tr.append(td); body.append(tr); }
-    if (counts) $("nodesSrc").textContent = (nodes || []).length + " nodes · EVM set " + (counts.evm.source === "live" ? "live" : "documented") + " · UNY set " + (counts.uny.source === "live" ? "live" : "documented");
+    const src = (c) => (c.source === "live" ? "live" : "documented " + c.documented_as_of);
+    if (counts) $("nodesSrc").textContent = (nodes || []).length + " nodes" + (counts.machines ? " on " + counts.machines + " machines" : "") + " · EVM set " + src(counts.evm) + " · UNY set " + src(counts.uny);
   }
 
   function renderBatches(rows) {
     const body = $("batchRows"); body.replaceChildren();
     for (const r of rows || []) {
       const tr = el("tr");
-      const STREAM = { rail: "Payments (x402 + MPP)", agents: "Agent IDs (ERC-8004)", desk: "Desk records" };
+      const STREAM = { rail: "Payments (x402 + MPP)", agents: "Agent IDs (ERC-8004)", desk: "Desk records", "truth-ledger-v1": "Witness ledger (genesis402)" };
       const key = String(r.stream).replace(/^uny:/, "");
       tr.append(cell(STREAM[key] || key));
       tr.append(cell("#" + num(r.seq), "r mono"));
@@ -127,7 +131,7 @@
   function renderRecord(r, cps) {
     pill("recPill", r && r.ok, "Recording", r && r.reason ? r.reason : "Not reporting");
     $("rHeight").textContent = r && r.height != null ? "#" + num(r.height) + (r.reported_at ? " · reported " + ago(r.reported_at) : "") : "–";
-    $("rVal").textContent = r ? "QBFT · " + (r.validators != null ? r.validators + " validators (live, head #" + num(r.evm_head) + ")" : "validator set not readable from the edge yet") : "–";
+    $("rVal").textContent = r ? "QBFT · " + (r.validators != null ? r.validators + " validators (read live, head #" + num(r.evm_head) + ")" : "validator set could not be read live just now") : "–";
     $("rReg").textContent = r && r.registry ? r.registry : "–";
     const body = $("cpRows"); body.replaceChildren();
     for (const c of cps || []) {

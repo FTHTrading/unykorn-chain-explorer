@@ -22,8 +22,8 @@
   <header class="nethero">
     <span class="eyebrow">UnyKorn Chain · Beta network</span>
     <h1>Network explorer</h1>
-    <p class="lede">UnyKorn runs two chains: UnyKorn Chain Beta, written in Rust on the Polkadot SDK (blocks every six seconds, finalized by GRANDPA), and the EVM record chain (Besu QBFT, chain ID 37332). Their validators run in three regions across two providers (Oracle Cloud Ashburn, AWS Virginia, AWS Ireland), all operated by UnyKorn today. Every figure below is read from the networks and refreshes on its own; anything that cannot be read live says so.</p>
-    <div class="row cta"><a class="btn" href="https://proof.unykorn.org">Verify a record on the chain</a><a class="btn ghost" href="/#verify">Verify a real payment</a><a class="btn ghost" href="#checkpoints">See the Base checkpoints</a></div>
+    <p class="lede">UnyKorn runs two chains: UnyKorn Chain Beta, written in Rust on the Polkadot SDK (blocks every six seconds, finalized by GRANDPA), and the EVM record chain (Besu QBFT, chain ID 37332). Their validators run in three cloud regions across two providers (Oracle Cloud Ashburn, AWS Virginia, AWS Ireland), which is two metro areas, Northern Virginia and Ireland, all operated by UnyKorn today. Every figure below is read from the networks and refreshes on its own; anything that cannot be read live says so.</p>
+    <div class="row cta"><a class="btn" href="https://proof.unykorn.org">Verify a record on the chain</a><a class="btn ghost" href="/developers#verify">Verify a real payment</a><a class="btn ghost" href="#checkpoints">See the Base checkpoints</a></div>
   </header>
 
   <section class="nstats" aria-label="Network status" aria-live="polite">
@@ -32,7 +32,7 @@
     <div class="nstat"><span class="eyebrow">Block time</span><b class="mono" id="sTime">–</b><span class="src">average of the latest blocks</span></div>
     <div class="nstat"><span class="eyebrow">UNY validators</span><b class="mono" id="sVal">–</b><span class="src" id="sValSrc">Aura block production + GRANDPA finality</span></div>
     <div class="nstat"><span class="eyebrow">EVM validators</span><b class="mono" id="sEvmVal">–</b><span class="src" id="sEvmValSrc">Besu QBFT, record chain 37332</span></div>
-    <div class="nstat"><span class="eyebrow">Connected peers</span><b class="mono" id="sPeers">–</b><span class="src">as seen by the public RPC node</span></div>
+    <div class="nstat"><span class="eyebrow">Connected peers</span><b class="mono" id="sPeers">–</b><span class="src">as seen by the public read node</span></div>
     <div class="nstat"><span class="eyebrow">Runtime</span><b class="mono" id="sRt">–</b><span class="src" id="sTok">&nbsp;</span></div>
   </section>
 
@@ -59,7 +59,7 @@
         <dt>Public RPC</dt><dd class="mono">rpc.unykorn.org/uny-beta</dd>
         <dt>Read gateway</dt><dd class="mono">chain.unykorn.ai/api/uny</dd>
       </dl>
-      <p class="note">The public gateway answers read-only calls (blocks, state, runtime). Writes are limited to UnyKorn's recording account.</p>
+      <p class="note">The read gateway passes read-only calls (blocks, state, runtime) and refuses everything else. Record batches are written by UnyKorn's own recording job.</p>
     </aside>
   </div>
 
@@ -67,11 +67,11 @@
     <div class="nhead"><h2>UNY authorities</h2><span class="mini">blocks in the latest window</span></div>
     <div class="table-wrap">
       <table class="ntable">
-        <thead><tr><th>Authority</th><th>Account</th><th>Node</th><th class="r">Blocks produced</th><th>Last block</th></tr></thead>
+        <thead><tr><th>Authority</th><th>Account</th><th>Node</th><th>Key matched to host</th><th class="r">Blocks produced</th><th>Last block</th></tr></thead>
         <tbody id="valRows"></tbody>
       </table>
     </div>
-    <p class="note">Aura authorities and their session accounts are read live from the chain. The account of each Oracle authority is its Aura key; the AWS Virginia authority registered a separate account and is matched by it. Oracle authorities are paired to Oracle nodes 1 to 4 in Aura order; which Oracle process holds which key is not visible from outside the host.</p>
+    <p class="note">Aura authorities and their session accounts are read live from the chain. Each account is matched to the machine that holds its signing keys. The match was checked on 10 November 2026 three ways that agree: the session keys registered on chain, the key names in each node's keystore, and each node's own log of the blocks it sealed. If the chain shows a different key for an account later, the row says so until the host is checked again.</p>
   </section>
 
   <section class="block ncard" id="nodes">
@@ -82,12 +82,12 @@
         <tbody id="nodeRows"><tr><td colspan="7" class="mini">Reading the networks…</td></tr></tbody>
       </table>
     </div>
-    <p class="note" id="nodesNote">Three regions: Oracle Cloud (Ashburn), AWS Virginia (us-east-1) and AWS Ireland (eu-west-1), all operated by UnyKorn today. Roles come from the live validator sets where the chain can be read from the edge; "documented" means the figure is from the operations runbook, not a live read. A node is marked proposing only when one of the latest blocks carries its signature; followers have no public telemetry and show as unknown. The next milestone admits independent operators under an on-chain council.</p>
+    <p class="note" id="nodesNote">Three cloud regions: Oracle Cloud (Ashburn), AWS Virginia (us-east-1) and AWS Ireland (eu-west-1), all operated by UnyKorn today. The eight nodes run on five machines: the four Oracle nodes are four processes on one Oracle Cloud machine, and each AWS node is its own instance. Roles are read live from each chain's validator set; "documented" with a date means that read failed and the figure is from the last check on that date. A node is marked proposing only when one of the latest blocks is its own. Planned, not live: validators run by independent operators.</p>
   </section>
 
   <section class="block ncard" id="records">
-    <div class="nhead"><h2>Record batches on UnyKorn Chain</h2><span class="mini">every 15 minutes</span></div>
-    <p class="note">Each batch is a Merkle root over receipts, agent identity cards and internal records. Only fingerprints are written, never message text, names, wallet addresses or amounts.</p>
+    <div class="nhead"><h2>Record batches on UnyKorn Chain</h2><span class="mini">checked every 15 minutes</span></div>
+    <p class="note">The recording job runs every 15 minutes and writes a batch for each stream that has new records, so a quiet stream shows no new batch. Each batch is a Merkle root over receipts, agent identity cards and internal records. Only fingerprints are written, never message text, names, wallet addresses or amounts.</p>
     <div class="table-wrap">
       <table class="ntable">
         <thead><tr><th>Stream</th><th class="r">Batch</th><th class="r">Records</th><th class="r">Block</th><th>Extrinsic</th><th>Written</th></tr></thead>

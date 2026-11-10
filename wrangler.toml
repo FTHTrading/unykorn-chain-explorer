@@ -22,9 +22,12 @@ database_id = "c523a3e5-64dd-4843-a551-fa59815d9dc9"
 [observability]
 enabled = true
 
-# EVM record chain read (validator set + recent proposers for /api/network and /api/overview).
-# Besu's RPC lives on the private network only; no public EVM gateway exists yet (rpc.unykorn.org root is Apostle 7332,
-# /uny-beta is the UNY chain). Set EVM_RPC to a read-only gateway for chain 37332 when one is published; until then the
-# EVM validator figure is reported as unavailable, never as a fixed number.
-# [vars]
-# EVM_RPC = "https://rpc.unykorn.org/evm"
+# EVM record chain read (validator set + recent proposers for /api/network and /api/overview), src/evmread.js.
+# Besu's RPC is bound to the rail host. The Worker reads it server-side through the read-only proxy that runs there
+# (rail/besu-rpc-proxy.mjs, systemd unykorn-besu-rpc-proxy, behind tunnel 98795c02 at the hostname below). The proxy
+# answers only with the shared secret, which is the Worker secret EVM_GATEWAY_SECRET (already set on this Worker; put it
+# again with `wrangler secret put EVM_GATEWAY_SECRET` only if the rail's copy is ever rotated). This opens no public
+# endpoint. Remove EVM_ORIGIN to switch the read off: the feed then says "unavailable" and shows the documented figure
+# with its date, never a made-up number.
+[vars]
+EVM_ORIGIN = "https://besu-rpc-origin.unykorn.ai"

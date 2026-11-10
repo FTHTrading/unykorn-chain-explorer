@@ -1,0 +1,33 @@
+[Unit]
+Description=UnyKorn Record Chain read-only RPC proxy (127.0.0.1:8560 -> Besu 127.0.0.1:8546; allowlist, secret header)
+After=network-online.target unykorn-chain@1.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/unykorn-besu-rpc
+ExecStart=/usr/bin/node /opt/unykorn-besu-rpc/rail/besu-rpc-proxy.mjs
+Environment=BESU_PROXY_PORT=8560
+Environment=BESU_UPSTREAM=http://127.0.0.1:8546
+LoadCredential=gateway-secret:/etc/unykorn-besu-rpc/gateway-secret
+Restart=always
+RestartSec=3
+MemoryMax=128M
+TasksMax=64
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,8 @@
 // chain.unykorn.ai home tiles. ES module: runs in the browser and under node:test (test/home.test.mjs).
 // A failed or missing read is shown as "unavailable", or as the last good value labelled "last verified <time>";
-// it is never shown as 0. Paid calls are shown as two labelled numbers: outside, and all including our own test calls.
+// it is never shown as 0. Paid calls: the headline is calls from outside wallets that are neither catalog crawlers nor our
+// own wallets; the crawler calls and the total including our own test calls are named beside it. When that split could
+// not be read, the rail's own "outside" figure is shown and the label says it includes the crawlers.
 export const UNAVAILABLE = "unavailable";
 
 const fin = (n) => typeof n === "number" && Number.isFinite(n);
@@ -27,7 +29,10 @@ const asOf = (r) => (r && utc(r.checked_at) ? " · as of " + utc(r.checked_at) :
 export function callsTile(site) {
   const r = site && site.rail;
   if (!r || (!fin(r.outside_calls) && !fin(r.paid_calls))) return { value: UNAVAILABLE, sub: "the rail did not answer this read" };
-  return { value: num(r.outside_calls), sub: "outside · all, including our own test calls " + num(r.paid_calls) + asOf(r) };
+  if (fin(r.outside_other_calls) && fin(r.outside_automated_calls)) {
+    return { value: num(r.outside_other_calls), sub: "from outside wallets · " + num(r.outside_automated_calls) + " more from automated catalog crawlers · " + num(r.paid_calls) + " in all, including our own test calls" + asOf(r) };
+  }
+  return { value: num(r.outside_calls), sub: "outside, automated catalog crawlers included · all, including our own test calls " + num(r.paid_calls) + asOf(r) };
 }
 
 export function servicesTile(site) {
