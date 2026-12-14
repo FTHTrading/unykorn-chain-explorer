@@ -1,0 +1,24 @@
+name: health-check
+# Added by repo consolidation pass (Dec 14, 2026). Read-only GET of live endpoints.
+# No secrets, no deploys. Fails the run (so GitHub notifies) if any endpoint is not 2xx/3xx.
+# Schedules only run from the default branch, so this starts after merge.
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: GET live endpoints
+        run: |
+          fail=0
+          for url in https://chain.unykorn.ai; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-time 20 "$url" || true)
+            echo "$url -> ${code:-000}"
+            case "$code" in 2*|3*) ;; *) fail=1 ;; esac
+          done
+          exit $fail
