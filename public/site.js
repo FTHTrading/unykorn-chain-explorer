@@ -90,7 +90,7 @@
       const badge = (id, ok, text) => { const e = $(id); if (!e) return; e.textContent = ok ? (text || "Listed") : "Link"; e.className = "pill " + (ok ? "st-OK" : "st-BUILD"); };
       if (l.smithery) { badge("smV", l.smithery.listed, l.smithery.remote ? "Listed · hosted" : "Listed"); $("smTools").textContent = num(l.smithery.tools); }
       if (l.glama) badge("glV", l.glama.listed);
-      if (l.github) { const k = l.github.agent_kit || {}, p = l.github.plugins || {}; badge("ghV", k.listed && p.listed, "Public"); if (k.license) $("ghLic").textContent = k.license; }
+      if (l.github) { const k = l.github.agent_kit || {}, p = l.github.plugins || {}; badge("ghV", k.listed && p.listed, "Public"); if (k.license && k.license !== "NOASSERTION") $("ghLic").textContent = k.license; }
       if (l.x402scan) badge("xsV", l.x402scan.listed);
       if (l.scan8004) badge("esV", l.scan8004.listed);
       if (l.payapi) badge("paV", l.payapi.listed, "Listed · verified");

@@ -1,7 +1,7 @@
 # Contributing to UnyKorn Chain Explorer
 
 Thank you for contributing to UnyKorn Chain Explorer. All contributions are
-governed by the [MIT License](LICENSE) and our [Code of Conduct](CODE_OF_CONDUCT.md).
+governed by the [LICENSE](LICENSE) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Architectural Invariants
 
